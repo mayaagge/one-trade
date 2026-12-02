@@ -10,8 +10,8 @@
 //   * resuming after a reload, which is the whole reason anything is stored;
 //   * midnight in New York passing mid-puzzle, which must not delete the
 //     puzzle somebody is halfway through;
-//   * a date with no entry, which is today as this is written and so is the
-//     first state anyone will see.
+//   * a date with no entry, which is what a player meets outside the window
+//     data/daily.json carries.
 //
 // Educational, not investment advice.
 
@@ -86,6 +86,10 @@ function docOf(dates, answers = ['same', 'partly', 'different', 'partly', 'diffe
 const DOC = docOf(['2026-12-01', '2026-12-02']);
 const ENTRY = DOC.entries[0];
 const saved = (date, answers) => ({ date, answers });
+
+/** The calendar day before a YYYY-MM-DD, in UTC. */
+const dayBefore = (date) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
 
 // ------------------------------------------------------------------ scoring
 
@@ -290,15 +294,25 @@ test("a date with no entry says so, and does not read as an error", () => {
   assert.equal(state.entry, null);
 });
 
-test('the committed file today is exactly that case', () => {
-  // Written 26 November 2026, when the ledger starts on the 27th: the first
-  // state anyone will see is the one that says come back tomorrow.
-  const state = puzzleState(COMMITTED, null, '2026-11-26');
-  assert.equal(state.status, 'notReady');
-  // And tomorrow it plays.
-  const tomorrow = puzzleState(COMMITTED, null, '2026-11-27');
-  assert.equal(tomorrow.status, 'playing');
-  assert.equal(tomorrow.entry.pairs.length, 5);
+test('the committed file plays on its own first day, and not the day before', () => {
+  // THE FILE'S OWN DATES, NOT DATES TYPED IN HERE. This used to assert
+  // 2026-11-26 was notReady and 2026-11-27 played, which was true of the
+  // file on the day it was written. But data/daily.json is a sliding
+  // window - scripts/build_puzzles.mjs slices today through today + 7 - and
+  // the refresh workflow rebuilds it BEFORE running these tests, so from 30
+  // November 2026 the committed 27th was simply no longer in the file and
+  // this went red in CI while still passing on a laptop holding an older
+  // copy. The property is about the edge of the window, so ask the window
+  // where its edge is.
+  const first = COMMITTED.entries[0].date;
+
+  const playing = puzzleState(COMMITTED, null, first);
+  assert.equal(playing.status, 'playing', `the file starts at ${first} but does not play there`);
+  assert.equal(playing.entry.pairs.length, 5);
+
+  // The day before the window starts is the "come back tomorrow" state.
+  const before = dayBefore(first);
+  assert.equal(puzzleState(COMMITTED, null, before).status, 'notReady');
 });
 
 test('entryFor finds a date, or nothing', () => {

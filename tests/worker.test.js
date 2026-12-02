@@ -245,6 +245,29 @@ test('the exact key given is the exact key passed to the binding', async () => {
 
 const ORIGIN = 'https://mayaagge.github.io';
 
+/**
+ * TODAY, NOT A DATE TYPED INTO THIS FILE, AND THAT IS THE WHOLE POINT.
+ *
+ * The tests above call validateGuessBody with an explicit frozen NOW, so
+ * goodGuess()'s frozen date is right for them and they stay deterministic.
+ * The fetch handler has no such seam: it calls validateGuessBody(body) with
+ * the default `now = new Date()`, so it judges a body against the real
+ * clock. validate.js allows a date at most one calendar day from now - a
+ * script must not be able to backdate a flood - which means a body dated
+ * 2026-11-27 is a 400 from 29 November onwards.
+ *
+ * That is exactly what happened: every /guess test below passed on the day
+ * it was written, then went red two days later and kept the refresh
+ * workflow from committing prices for two runs. A fixture that the real
+ * clock judges has to be dated by the real clock too.
+ */
+const todayUtc = () => new Date().toISOString().slice(0, 10);
+
+/** goodGuess(), dated today, for the tests that go through worker.fetch. */
+function liveGuess(overrides = {}) {
+  return goodGuess({ date: todayUtc(), ...overrides });
+}
+
 /** A limiter stand-in: `allow` decides every key the same way, or a function of the key. */
 function stubLimiter(allow = true) {
   const calls = [];
@@ -279,9 +302,20 @@ function postRequest(path, body, { ip = '203.0.113.5', origin = ORIGIN } = {}) {
   });
 }
 
+test('the live fixture is valid against the real clock, which every test below assumes', () => {
+  // Named first so that if the date rule ever changes, the failure says so
+  // in one line instead of surfacing as a dozen confusing 400s. Note the
+  // default `now`: the real one, the same one the handler uses.
+  assert.ok(validateGuessBody(liveGuess()), 'liveGuess() is not valid today');
+
+  // So the "invalid body" test below is rejected for the reason it names -
+  // level 3, not a date that quietly went out of range.
+  assert.ok(!validateGuessBody(liveGuess({ level: 3 })), 'level 3 should be the only thing wrong with it');
+});
+
 test('a well-formed /guess is accepted and lands in GUESSES', async () => {
   const env = baseEnv();
-  const response = await worker.fetch(postRequest('/guess', goodGuess()), env);
+  const response = await worker.fetch(postRequest('/guess', liveGuess()), env);
   assert.equal(response.status, 204);
   assert.equal(env.GUESSES.points.length, 1);
   assert.equal(env.GUESSES_PLAYTEST.points.length, 0);
@@ -289,7 +323,7 @@ test('a well-formed /guess is accepted and lands in GUESSES', async () => {
 
 test('?src=playtest routes the row to GUESSES_PLAYTEST instead, same five fields', async () => {
   const env = baseEnv();
-  const response = await worker.fetch(postRequest('/guess?src=playtest', goodGuess()), env);
+  const response = await worker.fetch(postRequest('/guess?src=playtest', liveGuess()), env);
   assert.equal(response.status, 204);
   assert.equal(env.GUESSES.points.length, 0);
   assert.equal(env.GUESSES_PLAYTEST.points.length, 1);
@@ -302,8 +336,8 @@ test('src chooses the table and is never written into a guess row', async () => 
   // caught by the routing test above anyway - an ordinary campaign code
   // leaking would not.
   const env = baseEnv();
-  await worker.fetch(postRequest('/guess?src=playtest', goodGuess()), env);
-  await worker.fetch(postRequest('/guess?src=club-ucla', goodGuess({ level: 7 })), env);
+  await worker.fetch(postRequest('/guess?src=playtest', liveGuess()), env);
+  await worker.fetch(postRequest('/guess?src=club-ucla', liveGuess({ level: 7 })), env);
 
   assert.equal(env.GUESSES_PLAYTEST.points.length, 1, 'playtest did not choose the playtest table');
   assert.equal(env.GUESSES.points.length, 1, 'any other source code belongs in the real table');
@@ -321,7 +355,7 @@ test('src chooses the table and is never written into a guess row', async () => 
 
 test('an invalid body never reaches a limiter or a dataset', async () => {
   const env = baseEnv();
-  const response = await worker.fetch(postRequest('/guess', { ...goodGuess(), level: 3 }), env);
+  const response = await worker.fetch(postRequest('/guess', { ...liveGuess(), level: 3 }), env);
   assert.equal(response.status, 400);
   assert.equal(env.PING_LIMITER.calls.length, 0);
   assert.equal(env.GUESS_LIMITER.calls.length, 0);
@@ -333,7 +367,7 @@ test('a fresh random id on every request still gets caught, by IP', async () => 
   // allows, because a script minting a new id per request never repeats one -
   // but GUESS_IP_LIMITER has seen this IP too many times.
   const env = baseEnv({ GUESS_IP_LIMITER: stubLimiter(false), GUESS_LIMITER: stubLimiter(true) });
-  const response = await worker.fetch(postRequest('/guess', goodGuess({ id: 'b'.repeat(32) })), env);
+  const response = await worker.fetch(postRequest('/guess', liveGuess({ id: 'b'.repeat(32) })), env);
   assert.equal(response.status, 429);
   assert.equal(env.GUESSES.points.length, 0, 'a rate-limited request must not be written');
 });
@@ -343,7 +377,7 @@ test('one id reused from many different IPs is still caught, by id', async () =>
   // one has seen this exact id too many times regardless of which IP it
   // arrived from.
   const env = baseEnv({ GUESS_IP_LIMITER: stubLimiter(true), GUESS_LIMITER: stubLimiter(false) });
-  const response = await worker.fetch(postRequest('/guess', goodGuess()), env);
+  const response = await worker.fetch(postRequest('/guess', liveGuess()), env);
   assert.equal(response.status, 429);
   assert.equal(env.GUESSES.points.length, 0);
 });
@@ -353,7 +387,7 @@ test('/guess and /ping do NOT share an IP-keyed limiter', async () => {
   // purpose: a class's pings sharing one IP must never be able to exhaust a
   // budget /guess also depends on.
   const env = baseEnv();
-  await worker.fetch(postRequest('/guess', goodGuess(), { ip: '198.51.100.9' }), env);
+  await worker.fetch(postRequest('/guess', liveGuess(), { ip: '198.51.100.9' }), env);
   await worker.fetch(postRequest('/ping', { level: 3 }, { ip: '198.51.100.9' }), env);
   assert.deepEqual(env.GUESS_IP_LIMITER.calls, ['198.51.100.9'], 'only /guess should call this one');
   assert.deepEqual(env.PING_LIMITER.calls, ['198.51.100.9'], 'only /ping should call this one');
@@ -366,7 +400,7 @@ test('a class hammering /ping on one shared IP cannot starve /guess', async () =
   const env = baseEnv({ PING_LIMITER: stubLimiter(false) });
   const pingResponse = await worker.fetch(postRequest('/ping', { level: 2 }, { ip: '198.51.100.50' }), env);
   assert.equal(pingResponse.status, 429, 'the ping should still be the one that is limited');
-  const guessResponse = await worker.fetch(postRequest('/guess', goodGuess(), { ip: '198.51.100.50' }), env);
+  const guessResponse = await worker.fetch(postRequest('/guess', liveGuess(), { ip: '198.51.100.50' }), env);
   assert.equal(guessResponse.status, 204, 'a guess from the same IP must not be caught by the ping limiter');
   assert.equal(env.GUESSES.points.length, 1);
 });
@@ -381,7 +415,7 @@ test('a full class-sized burst of guesses from one IP all succeed', async () => 
     const id = `${i}`.padStart(32, '0');
     // eslint-disable-next-line no-await-in-loop
     const response = await worker.fetch(
-      postRequest('/guess', goodGuess({ id }), { ip: '198.51.100.77' }),
+      postRequest('/guess', liveGuess({ id }), { ip: '198.51.100.77' }),
       env,
     );
     assert.equal(response.status, 204, `request ${i} from a full class on one IP should not be limited`);
@@ -434,8 +468,18 @@ test('the ping row carries the level and the passed flag, in that order', async 
 test('the real visitor IP is never written to any dataset, any blob, or any index', async () => {
   const markedIp = '203.0.113.123';
   const env = baseEnv();
-  await worker.fetch(postRequest('/guess', goodGuess(), { ip: markedIp }), env);
+  await worker.fetch(postRequest('/guess', liveGuess(), { ip: markedIp }), env);
   await worker.fetch(postRequest('/ping', { level: 4, src: 'daily' }, { ip: markedIp }), env);
+
+  // BOTH ROWS FIRST, AND NOT AS A FORMALITY. This test looks for an IP in
+  // what was written, so it passes trivially when nothing was written at
+  // all - and that is not hypothetical: while goodGuess() carried a stale
+  // date every /guess here was a 400, no guess row existed, and this test
+  // reported green for two weeks without checking a single guess row.
+  // A test that an absent thing is absent has to prove the thing was there.
+  assert.equal(env.GUESSES.points.length, 1, 'no guess row was written, so this test checked nothing');
+  assert.equal(env.PINGS.points.length, 1, 'no ping row was written, so this test checked nothing');
+
   const everythingWritten = JSON.stringify([
     ...env.GUESSES.points, ...env.GUESSES_PLAYTEST.points, ...env.PINGS.points,
   ]);
