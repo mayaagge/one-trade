@@ -9,10 +9,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      # Two commits deep, so tests/puzzles.test.js can compare data/puzzles.json
-      # against the parent of the commit being tested. Against HEAD alone it would
-      # be comparing the file with itself, which no rewrite could ever fail.
-      # fetch-depth 0, so the whole history and every tag is here. Two things
+      # fetch-depth 0, so the whole history and every tag is here. It was
+      # depth 2 - the parent commit, so tests/puzzles.test.js can compare
+      # data/puzzles.json against it rather than against itself. Two things
       # need more than a shallow checkout: tests/puzzles.test.js reads the
       # parent commit, and tests/launchWindow.test.js checks docs/PRD.md's
       # launch date against the `launch` tag. fetch-tags alone did NOT give

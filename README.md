@@ -143,7 +143,7 @@ Watching people play produced sixteen changes, shipped on 27 November 2026. Ever
 | `js/returns.js` | The snapshot turned into date-aligned daily returns |
 | `worker/` | The Cloudflare Worker: two anonymous analytics routes |
 | `data/prices.json` | The frozen research snapshot. Written once, never touched |
-| `data/game.json` | What the game plays on, refreshed every weekday evening |
+| `data/game.json` | What the game plays on, refreshed every weekday evening at 22:00 New York (03:00 UTC) |
 | `levels.json`, `basket.json`, `tickers.json` | Every rule, threshold and ticker, as readable JSON |
 | `scripts/` | Data fetch, research runner, level solvability checks |
 | `tests/` | Known-answer maths tests and everything else |

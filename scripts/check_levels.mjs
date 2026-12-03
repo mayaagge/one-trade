@@ -41,6 +41,7 @@ import {
   validateCrashes, windowByKey, unavailableIn, replay, fallAgainstIndex,
 } from '../js/crash.js';
 import { betsFor, WINDOW_DAYS, MIN_DAYS, TOTAL_DOLLARS } from './make_pool.mjs';
+import { trimIncompleteTail } from './build_game_data.mjs';
 
 const root = new URL('..', import.meta.url);
 const path = (name) => fileURLToPath(new URL(name, root));
@@ -490,7 +491,29 @@ function main(argv = []) {
       throw new Error(`check_levels: unknown argument ${argv[i]}`);
     }
   }
-  const snapshot = JSON.parse(readFileSync(path(pricesPath), 'utf8'));
+  const raw = JSON.parse(readFileSync(path(pricesPath), 'utf8'));
+
+  // THE SAME DATA THE GAME WILL PLAY ON, WHICH MEANS THE SAME TRIM.
+  // scripts/build_game_data.mjs cuts every series back to the newest date
+  // every ticker has before it builds game.json, because Yahoo does not
+  // publish all 42 bars at the same moment. This check reads the RAW live
+  // file, so without the same cut it sees a tail the game never will.
+  //
+  // That is not theoretical. On 2 December 2026 Yahoo had the day's close for
+  // ^GSPC and for none of the other 41 tickers. ^GSPC defines the calendar, so
+  // the newest calendar day was one where every other ticker was null,
+  // commonWindow() walked back zero days, and correlation() was handed an
+  // empty matrix: "covariance: expected a matrix of returns, one row per day",
+  // a stack trace on level 1's first pair. The run went red reporting nothing
+  // about whether any level was still passable.
+  const { snapshot, cutDate, dropped } = trimIncompleteTail(raw);
+  for (const day of dropped) {
+    console.log(`Ignoring ${day.date}: ${day.missing.length} tickers have no close for it yet.`);
+  }
+  if (dropped.length > 0) {
+    console.log(`Checking against ${cutDate}, the last day every ticker has.`);
+  }
+
   const tickersFile = JSON.parse(readFileSync(path('tickers.json'), 'utf8'));
   const levels = JSON.parse(readFileSync(path('levels.json'), 'utf8'));
   const basketFile = JSON.parse(readFileSync(path('basket.json'), 'utf8'));

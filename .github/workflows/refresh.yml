@@ -23,10 +23,29 @@ name: Refresh game data
 # played and does not stop growing; the game should not download a year of
 # past answers to play one morning.
 #
-# WHEN IT RUNS. 23:30 UTC on weekdays: 18:30 in New York in winter, 19:30 in
-# summer, so the US close at 16:00 has settled either way. GitHub's cron is UTC
-# and does not shift with daylight saving; both times are comfortably after the
-# close, so the schedule does not need to.
+# WHEN IT RUNS. 03:00 UTC, Tuesday to Saturday - which is 22:00 the previous
+# evening in New York in winter and 23:00 in summer. The cron days look wrong
+# at a glance and are not: 03:00 UTC on Tuesday is Monday night in New York, so
+# Tuesday-to-Saturday in UTC is exactly Monday-to-Friday's closes.
+#
+# IT USED TO BE 23:30 UTC ON WEEKDAYS, which is 18:30 in New York, two and a
+# half hours after the 16:00 close. That was not enough. Yahoo was still
+# publishing: on 1 and 2 December 2026 it had the day's close for `^GSPC` and
+# for none of the other 41 tickers, so scripts/build_game_data.mjs dropped the
+# day as incomplete - correctly - and the game stayed a day behind for two
+# nights running. Six hours after the close rather than two and a half, and
+# the day is reliably there.
+#
+# GitHub's cron is UTC and does not shift with daylight saving, so the New York
+# time moves by an hour across the year. Both 22:00 and 23:00 are hours after
+# the close, so the schedule does not need to shift with it.
+#
+# GitHub also starts scheduled runs late, by anything from a minute to over an
+# hour. That is survivable here and was deliberately allowed for: a run that
+# slips past New York midnight writes tomorrow's puzzle rather than tonight's,
+# and data/daily.json still carries the day the player is about to meet either
+# way. tests/workflow.test.js pins the schedule so this comment and the cron
+# cannot drift apart.
 #
 # WHEN THE FETCH FAILS. Yahoo is an unofficial endpoint that rate-limits (PRD
 # weakness 5), so a failed evening is expected rather than exceptional. The fetch
@@ -38,7 +57,7 @@ name: Refresh game data
 
 on:
   schedule:
-    - cron: '30 23 * * 1-5'
+    - cron: '0 3 * * 2-6'
   workflow_dispatch:
 
 # Only data/game.json, and only on this repository: a fork should never try to

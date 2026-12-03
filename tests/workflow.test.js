@@ -1,6 +1,6 @@
 // tests/workflow.test.js - the refresh workflow's failure wiring.
 //
-// WHY A TEST FOR A YAML FILE. The refresh job runs unattended at 18:30 New York
+// WHY A TEST FOR A YAML FILE. The refresh job runs unattended at 22:00 New York
 // and nobody reads a green log, so the one thing that must not break quietly is
 // the bit that decides whether the run is green. Two bugs are easy to write
 // there and impossible to notice:
@@ -160,6 +160,30 @@ test('both workflows check out deep enough for the puzzle freeze check and the l
     assert.match(text, /fetch-depth: 0/, `${name} does not fetch the whole history`);
     assert.ok(!/fetch-depth: [1-9]/.test(text), `${name} still has a shallow fetch-depth`);
   }
+});
+
+test('the refresh job runs hours after the close, on the UTC days that mean weeknights', () => {
+  // It was '30 23 * * 1-5' - 18:30 New York, two and a half hours after the
+  // 16:00 close. Yahoo had not finished publishing: on 1 and 2 December 2026
+  // it served the day's close for ^GSPC and for none of the other 41 tickers,
+  // the day was dropped as incomplete both nights, and the game sat a day
+  // behind. 03:00 UTC is 22:00 in New York in winter and 23:00 in summer.
+  const match = /- cron: '([^']+)'/.exec(REFRESH);
+  assert.ok(match, 'refresh.yml has no cron');
+  const [minute, hour, dayOfMonth, month, dayOfWeek] = match[1].split(' ');
+
+  assert.equal(`${minute} ${hour}`, '0 3', 'the run must be at 03:00 UTC');
+  assert.equal(`${dayOfMonth} ${month}`, '* *', 'the run is daily within its weekdays');
+
+  // THE DAYS LOOK WRONG AND ARE NOT, which is exactly why they are pinned:
+  // 03:00 UTC on Tuesday is Monday night in New York, so Tuesday-to-Saturday
+  // in UTC is Monday-to-Friday's closes. Someone "fixing" this back to 1-5
+  // would silently drop Friday's close and refresh on Sunday night instead.
+  assert.equal(dayOfWeek, '2-6', 'Tue-Sat in UTC is Mon-Fri in New York');
+
+  // The hour and the comment have to agree, or the next person reads the
+  // comment and trusts it.
+  assert.match(REFRESH, /03:00 UTC, Tuesday to Saturday/);
 });
 
 test('the actions run on a supported Node runtime', () => {

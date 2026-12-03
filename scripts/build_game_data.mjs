@@ -103,6 +103,33 @@ export const MAX_DAILY_MOVE = 0.5;
 export const STALE_WEEKDAYS = 5;
 
 /**
+ * The market's own time zone, which is what "today" means to this job.
+ *
+ * NOT UTC, AND THE SCHEDULE IS WHY. The refresh job runs at 03:00 UTC so that
+ * Yahoo has finished publishing the close - but 03:00 UTC is 22:00 the
+ * previous evening in New York, so the UTC date has already rolled over to
+ * tomorrow while the trading day being fetched is still today. Measuring
+ * staleness against the UTC date would count that not-yet-happened day as one
+ * weekday without fresh prices, on a perfectly healthy night, quietly turning
+ * the 5-weekday allowance below into 4.
+ *
+ * The rest of the project already thinks in New York dates: dateIn() in
+ * scripts/build_puzzles.mjs decides which date the evening build writes, and
+ * todayInNewYork() in js/daily.js decides which puzzle a player is shown. This
+ * is the third copy of the same two lines, deliberately - importing either
+ * would drag a whole module in for a date format - and
+ * tests/gamedata.test.js holds all three to the same answer.
+ */
+export const MARKET_TIME_ZONE = 'America/New_York';
+
+/** The calendar date in the market's time zone, as YYYY-MM-DD. */
+export function todayInMarketTime(at = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: MARKET_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(at);
+}
+
+/**
  * How many incomplete newest trading days may be dropped before the run gives
  * up. Two covers a ticker whose bar is published late and the evening after it;
  * a third missing day is a feed that is actually broken, not one that is slow.
@@ -548,7 +575,7 @@ function parseArgs(argv) {
 function main(argv) {
   const args = parseArgs(argv);
   const say = (line) => { if (!args.quiet) console.log(line); };
-  const today = args.today ?? new Date().toISOString().slice(0, 10);
+  const today = args.today ?? todayInMarketTime();
   const outPath = resolve(ROOT, args.out);
 
   if (args.checkStale) {

@@ -49,7 +49,16 @@ import {
   stalenessReport,
   trimIncompleteTail,
   MAX_TRIMMED_DAYS,
+  todayInMarketTime,
 } from '../scripts/build_game_data.mjs';
+import { dateIn } from '../scripts/build_puzzles.mjs';
+import { todayInNewYork } from '../js/daily.js';
+import { checkLevel1 } from '../scripts/check_levels.mjs';
+import { levelById } from '../js/levels.js';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const root = new URL('..', import.meta.url);
 const path = (name) => fileURLToPath(new URL(name, root));
@@ -584,6 +593,98 @@ test('stalenessReport says so plainly when there is no file at all', () => {
   const report = stalenessReport(null, '2026-12-02');
   assert.equal(report.stale, true);
   assert.match(report.message, /no data\/game\.json/i);
+});
+
+test('"today" is the market\'s date, not UTC\'s, or the 03:00 run loses a day of allowance', () => {
+  // THE SCHEDULE IS WHY THIS MATTERS. The refresh job runs at 03:00 UTC, which
+  // is 22:00 the previous evening in New York: the UTC date has already rolled
+  // over to tomorrow while the trading day being fetched is still today.
+  // Measuring staleness against the UTC date would charge a healthy night one
+  // weekday it never had, turning the 5-weekday allowance into 4.
+  const at = new Date('2026-12-03T03:00:00Z'); // a Thursday in UTC...
+  assert.equal(at.toISOString().slice(0, 10), '2026-12-03');
+  assert.equal(todayInMarketTime(at), '2026-12-02', '...but still Wednesday evening in New York');
+
+  // So Wednesday's own close, fetched on Wednesday night, is not stale at all.
+  const fresh = { meta: { liveThrough: '2026-12-02' } };
+  assert.equal(stalenessReport(fresh, todayInMarketTime(at)).weekdays, 0);
+  assert.equal(stalenessReport(fresh, at.toISOString().slice(0, 10)).weekdays, 1,
+    'the UTC date is what used to charge a healthy night a weekday');
+
+  // Summer, when 03:00 UTC is 23:00 in New York rather than 22:00.
+  assert.equal(todayInMarketTime(new Date('2026-07-08T03:00:00Z')), '2026-07-07');
+});
+
+test('check_levels survives the ragged tail that used to crash it', () => {
+  // THE 2 DECEMBER 2026 SHAPE, EXACTLY. Yahoo had the day's close for ^GSPC
+  // and for none of the other 41 tickers. ^GSPC defines the calendar, so the
+  // newest calendar day was one where every other series was null;
+  // commonWindow() walks back only WHILE every wanted ticker is present, so it
+  // stopped at zero days and correlation() was handed an empty matrix.
+  // scripts/check_levels.mjs reads the raw live file, so it hit this while
+  // data/game.json - which is trimmed first - was perfectly fine.
+  const ragged = JSON.parse(JSON.stringify(SNAPSHOT));
+  for (const [ticker, series] of Object.entries(ragged.prices)) {
+    if (ticker === '^GSPC') continue;
+    series.dates.pop();
+    series.close.pop();
+  }
+
+  const level1 = levelById(readJson('levels.json'), 1);
+
+  // Untrimmed: the crash, with the message the workflow log showed.
+  assert.throws(
+    () => checkLevel1(buildReturns(ragged), level1),
+    /expected a matrix of returns, one row per day/,
+    'the ragged tail should still be what breaks an untrimmed build',
+  );
+
+  // Trimmed the way build_game_data.mjs trims: the check runs and reports.
+  const { snapshot, dropped } = trimIncompleteTail(ragged);
+  assert.deepEqual(dropped.map((d) => d.missing.length), [Object.keys(ragged.prices).length - 1],
+    'every ticker but the calendar should be the thing missing');
+  const one = checkLevel1(buildReturns(snapshot), level1);
+  assert.ok(one.considered > 0, 'no pairs were considered');
+  assert.ok(one.winners.length >= 3, 'level 1 should still be passable on the trimmed window');
+});
+
+test('check_levels.mjs itself trims, not just the function it could call', () => {
+  // THE TEST ABOVE WOULD PASS WITH THE FIX DELETED, which is the whole reason
+  // this one exists: it proves trimIncompleteTail() makes a ragged snapshot
+  // checkable, and proves nothing about whether scripts/check_levels.mjs
+  // actually calls it. Verified by unwiring main() and watching the unit test
+  // stay green. So run the real script, the way the workflow runs it.
+  const ragged = JSON.parse(JSON.stringify(SNAPSHOT));
+  for (const [ticker, series] of Object.entries(ragged.prices)) {
+    if (ticker === '^GSPC') continue;
+    series.dates.pop();
+    series.close.pop();
+  }
+  const file = join(mkdtempSync(join(tmpdir(), 'one-trade-ragged-')), 'prices.json');
+  writeFileSync(file, JSON.stringify(ragged));
+
+  const run = spawnSync(process.execPath, [path('scripts/check_levels.mjs'), '--prices', file], {
+    encoding: 'utf8',
+  });
+
+  assert.equal(run.status, 0,
+    `check_levels crashed on a ragged tail:\n${run.stderr}`);
+  assert.match(run.stdout, /Ignoring 20\d\d-\d\d-\d\d: \d+ tickers have no close/,
+    'the dropped day should be reported, not silently swallowed');
+  assert.match(run.stdout, /Level 1 - /, 'the levels were never actually checked');
+});
+
+test('the three copies of "today in New York" agree', () => {
+  // build_game_data.mjs, scripts/build_puzzles.mjs and js/daily.js each carry
+  // the same two lines rather than importing a module for a date format. They
+  // decide, in order: whether the data is stale, which date the evening build
+  // writes, and which puzzle the player is shown. Three different answers on
+  // one evening would be a gap nobody could see from any one of them.
+  for (const at of ['2026-12-03T03:00:00Z', '2026-07-08T03:00:00Z', '2026-01-01T00:30:00Z']) {
+    const when = new Date(at);
+    assert.equal(todayInMarketTime(when), dateIn('America/New_York', when), `dateIn disagrees at ${at}`);
+    assert.equal(todayInMarketTime(when), todayInNewYork(when), `todayInNewYork disagrees at ${at}`);
+  }
 });
 
 // --- 7. the committed file, once the workflow has written one ----------------
