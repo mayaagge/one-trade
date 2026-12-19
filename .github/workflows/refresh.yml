@@ -232,11 +232,23 @@ jobs:
         continue-on-error: true
         run: node scripts/build_puzzles.mjs --check --days 60
 
-      # Also after the commit. Which "Why?" card a weekly portfolio earns, and
-      # whether a returning player can guess this week from last week, are facts
-      # about the prices rather than about any commit. tests/weekly.test.js
-      # checks the same properties on the frozen snapshot, where they cannot
-      # move; this one reports on today's.
+      # Also after the commit. Which "Why?" card a weekly portfolio earns,
+      # whether a returning player can guess this week from last week, and
+      # whether one number typed every week scores well are facts about the
+      # PRICES rather than about any commit. tests/weekly.test.js checks the
+      # same properties on the frozen snapshot, where they cannot move; this
+      # one reports on today's.
+      #
+      # THAT SENTENCE WAS WRONG FOR THREE WEEKS, and this step is the whole
+      # reason it mattered. tests/weekly.test.js read data/game.json - the file
+      # the "Rebuild" step above writes minutes earlier - so when the live ten
+      # drifted together on 19 December 2026 the HARD test gate failed and
+      # withheld two days of perfectly good prices, which is precisely what
+      # putting this check down here was meant to prevent. The test now
+      # measures the frozen snapshot and pins a known answer to it, so the
+      # drift lands here instead: the run goes red, and the prices still ship.
+      # A red on this step means the ten need re-spacing in levels.json, which
+      # is an edit for a person and never a reason to hold back a day's data.
       - name: Is the weekly challenge still a challenge?
         id: weeklycheck
         continue-on-error: true
