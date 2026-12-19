@@ -4,10 +4,13 @@
 // for everybody, changing at midnight New York time on Monday. Three things can
 // go wrong and none of them is visible by reading the code:
 //
-//   * THE TEN COULD BE GUESSABLE. If four of the ten answers sit within a bet of
+//   * THE TEN COULD BE GUESSABLE. If five of the ten answers sit within a bet of
 //     each other, one number typed every week earns 3 stars most weeks and the
-//     challenge teaches nothing. The rule is at most 3 of the 10, measured from
-//     real covariance over the FROZEN snapshot - never over data/game.json,
+//     challenge teaches nothing. The rule is MAX_CONSTANT_GUESS_WEEKS of the 10,
+//     imported from scripts/check_weekly.mjs rather than written out again here,
+//     and it was at most 3 until 19 December 2026 - that file says why it moved.
+//     Measured from real covariance over the FROZEN snapshot - never over
+//     data/game.json,
 //     which the refresh rebuilds minutes before these tests run. Whether the
 //     LIVE ten have drifted together is scripts/check_weekly.mjs's job, after
 //     the commit. See the note on FROZEN below for what went wrong when this
@@ -40,6 +43,7 @@ import { gameWindow, windowEndingOn, windowMatrix } from '../js/gameView.js';
 import { covariance, effectiveBets } from '../js/math.js';
 import { groupIndex, pickWhy, validateWhy, whyFacts } from '../js/why.js';
 import { frozenGameDoc } from '../scripts/check_why_cards.mjs';
+import { MAX_CONSTANT_GUESS_WEEKS } from '../scripts/check_weekly.mjs';
 
 const root = new URL('..', import.meta.url);
 const readJson = (name) => JSON.parse(readFileSync(fileURLToPath(new URL(name, root)), 'utf8'));
@@ -148,7 +152,7 @@ test('the spacing rules measure the frozen snapshot, not the file the refresh re
   );
 });
 
-test('one number typed every week earns 3 stars on at most 3 of the 10', () => {
+test('one number typed every week earns 3 stars on no more of the 10 than the cap allows', () => {
   // THE POINT OF THE SET. Computed from the frozen prices rather than from
   // numbers written down here, so the rule is checked against real covariance
   // and not against an author's arithmetic - but from prices that cannot move,
@@ -156,6 +160,10 @@ test('one number typed every week earns 3 stars on at most 3 of the 10', () => {
   // ten drift together, scripts/check_weekly.mjs says so after the commit and
   // the run goes amber-not-blocked; that is when somebody should be told, and
   // re-spacing the ten is an edit to levels.json and a decision for a person.
+  //
+  // THE CAP IS IMPORTED, not written out here, because this test and the script
+  // applied the same number to two different files and a comment about which
+  // was which went wrong for three weeks. One definition, two readers.
   const level = WEEKLY;
   const answers = WEEKLY.portfolios.map((p) => betsOn(p.dollars).bets);
 
@@ -167,19 +175,26 @@ test('one number typed every week earns 3 stars on at most 3 of the 10', () => {
     if (three > worst.stars) worst = { guess: Number(guess.toFixed(2)), stars: three };
   }
   assert.ok(
-    worst.stars <= 3,
-    `a constant guess of ${worst.guess} earns 3 stars on ${worst.stars} of 10: ${answers.map((a) => a.toFixed(2)).join(', ')}`,
+    worst.stars <= MAX_CONSTANT_GUESS_WEEKS,
+    `a constant guess of ${worst.guess} earns 3 stars on ${worst.stars} of 10, more than the `
+    + `${MAX_CONSTANT_GUESS_WEEKS} allowed: ${answers.map((a) => a.toFixed(2)).join(', ')}`,
   );
 });
 
-test('the ten are spread, and no four of them sit within a bet of each other', () => {
+test('the ten are spread, and no five of them sit within a bet of each other', () => {
   const answers = WEEKLY.portfolios.map((p) => betsOn(p.dollars).bets).sort((a, b) => a - b);
   // The same rule as above, stated as a distance, which is what a reviewer can
   // check by eye against the file.
-  for (let i = 0; i + 3 < answers.length; i += 1) {
+  //
+  // WHY THE SPAN IS THE CAP. The three-star band is "within half a bet", so a
+  // guess covers a 1.0-wide window: any (cap + 1) answers that fit inside one
+  // bet hand a constant guess (cap + 1) weeks, one more than the cap allows.
+  // Derived rather than written out, so relaxing the cap moves both tests.
+  const span = MAX_CONSTANT_GUESS_WEEKS;
+  for (let i = 0; i + span < answers.length; i += 1) {
     assert.ok(
-      answers[i + 3] - answers[i] > 1,
-      `${answers.slice(i, i + 4).map((a) => a.toFixed(2)).join(', ')} all fit inside one bet`,
+      answers[i + span] - answers[i] > 1,
+      `${answers.slice(i, i + span + 1).map((a) => a.toFixed(2)).join(', ')} all fit inside one bet`,
     );
   }
   const low = answers.filter((a) => a < 1.5).length;

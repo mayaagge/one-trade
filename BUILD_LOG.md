@@ -7073,3 +7073,123 @@ not do, which is exactly what happened here.
 1,286 tests pass.
 
 Educational, not investment advice.
+
+## The weekly ten were near their packing limit, 19 December 2026 (session 2.53)
+
+The refresh went red on `check_weekly.mjs`: a constant guess of 1.7, typed every
+week without reading the portfolio, earned 3 stars on 4 of the 10. The rule said
+at most 3. The obvious reading is that the ten had slipped below a reasonable
+bar and wanted re-spacing. The arithmetic says something else.
+
+**The bar was one no fixed set of ten can hold.** The three-star band is "within
+half a bet", so one guess covers a 1.0-wide window and any four answers inside
+one bet hand it four weeks. Ten answers on a 1-to-6 slider have 5 bets of room,
+and the other rules already spend most of it: consecutive weeks must be more
+than a bet apart (the wrap from week 10 to week 1 included), the order has to
+alternate rather than climb, every week needs a non-fallback "Why?" card, and
+the buckets need at least 2 low, 2 mid and 3 high.
+
+A randomised search over 400,000 candidate sets, holding w01 to w03 fixed
+because they have already been played, found 5,485 feasible sets. The most
+slack any of them holds against the old rule is **about 0.35 bets**. The set in
+levels.json was built with **0.051**. Three weeks of ordinary market movement
+spent it and pushed the tightest four to 0.958.
+
+So the choice was not "fix the ten" but "which of these":
+
+| | tightest four | cost |
+|---|---|---|
+| Nudge the unplayed weeks just over the line | 0.01 | touches 6-7 weeks, red again within weeks |
+| Re-space for durability | 0.35 | new holdings for most unplayed weeks, every "Why?" card re-checked |
+| Relax the cap to 4 of 10 | n/a | no portfolio changes; a weaker guarantee, honestly stated |
+
+**The cap is now 4 of 10**, and the distance restatement is "no FIVE answers
+within a bet" rather than "no four". A player who types one number still learns
+nothing on six weeks out of ten, which is a real bar, and it is one the same
+portfolios can hold: the frozen snapshot clears it by 0.244 bets, five times the
+margin the old rule ever had, and today's live prices clear it by 0.080.
+
+Worth being plain about the last number: 0.080 is thin, and the live check may
+go amber again. That is the honest shape of the problem rather than a failure of
+this fix - see the future idea below, which is the only version of this that
+stops drifting.
+
+**Nothing about the choice conflicts with docs/PRD.md**, which asks for "one new
+mystery portfolio each Monday" and says nothing about spacing. Checked before
+changing the number rather than after.
+
+### One definition, two readers
+
+The cap was written out as a literal in two files that measure two different
+datasets - `tests/weekly.test.js` on the frozen snapshot, `check_weekly.mjs` on
+the live one - and a comment claiming which was which had been wrong for three
+weeks. It is now `MAX_CONSTANT_GUESS_WEEKS`, exported from `check_weekly.mjs`
+and imported by both tests, and the distance rule derives its span from it, so
+relaxing the cap again moves every check that depends on it at once.
+
+**Relaxing a rule can turn a test off.** `tests/checkWeekly.test.js` proved a
+constant guess is reported by colliding four answers. Four is now legal, so that
+test would have gone on passing while checking nothing - the exact shape of the
+privacy test that passed on an empty set for a fortnight. It collides five now,
+and a second test pins the other side of the line: four must NOT be reported,
+and the note must say it found four, so the boundary cannot quietly move.
+
+Proved by breaking it: with the cap set to 5, both tests fail.
+
+### Three stale copies of a claim, and a fourth and fifth
+
+`levels.json` carried the sentence that had already been corrected in three
+places - that `tests/weekly.test.js` checks the ten "against the live data".
+Two copies, not one: `weekly.guess.rangeNote` and `weekly.portfoliosNote`. Both
+now say which file each check reads, and why it matters, with the date the claim
+was wrong from.
+
+### The staleness guard only watched one of the two doors
+
+A run leaves the game on yesterday's committed file two ways: the fetch fails,
+or the test gate blocks the commit. Only the first was checked. The 19 December
+drift blocked the commit two days running and nothing counted the days - which
+is precisely the silent outage the guard exists to catch.
+
+`--check-stale` now takes `--game <path>`, and a new `staleblocked` step runs it
+on `git show HEAD:data/game.json`.
+
+**Why the path argument, and not just the condition.** By the time the test gate
+fails, the rebuild has already written tonight's fresh prices over
+data/game.json, while the file the game is serving is the one at HEAD. Pointed
+at the working tree, this check would have answered "fresh" on every blocked
+evening forever and never once fired. A check that cannot fail reports a pass
+for work it did not do.
+
+The step is `always()`, because a hard gate has by definition just failed. It is
+deliberately NOT continue-on-error and NOT in the colour gate: the run is
+already red from the tests, so it has no colour left to add, and the gate's own
+`if:` has no `always()`, so listing it there would look like cover it does not
+give. A test says that out loud, so the next reader does not "fix" it.
+
+Proved by breaking it three ways - `--game` accepted but ignored, the step
+reading the working tree, `always()` dropped - each caught by exactly one test.
+
+### Future idea: freeze each week at the start of its week
+
+Every problem above comes from the same root: ten fixed portfolios whose answers
+are recomputed from prices that move, so a set that was well spaced in November
+is not in December, and no amount of re-spacing changes that.
+
+**Choose each week's portfolio at the start of its week and freeze it, the way
+the daily puzzle already works.** `data/puzzles.json` is a ledger with one entry
+per date, written ahead and never rewritten once a date has arrived; the weekly
+could be the same, with the Monday build picking a portfolio whose answer is far
+from the recent weeks' and recording the number. Spacing would then be a fact
+about what was chosen rather than a property a fixed set has to keep satisfying
+for ever, the cap could go back up, and the drift check would have nothing left
+to report.
+
+Not done now: it is a new data file, a new builder and a new freeze check, it is
+not in docs/PRD.md, and it wants deciding rather than assuming (CLAUDE.md rule
+9). Written down so the next person meeting a red `check_weekly` knows the
+re-spacing treadmill is optional.
+
+1,293 to **1,298 passing**.
+
+Educational, not investment advice.

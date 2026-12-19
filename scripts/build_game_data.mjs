@@ -34,6 +34,15 @@
 //   node scripts/build_game_data.mjs                                 # live file -> data/game.json
 //   node scripts/build_game_data.mjs --prices data/prices.json --out /tmp/g.json
 //   node scripts/build_game_data.mjs --check-stale                   # how old is the committed file?
+//   node scripts/build_game_data.mjs --check-stale --game /tmp/committed.json
+//
+// WHY --check-stale TAKES A PATH. It asks how old the data the GAME IS PLAYING
+// ON is, which is the committed file - and on the path where the rebuild
+// succeeded but the commit was blocked, the working tree already holds tonight's
+// fresh prices while the committed file is the one rotting. Reading the working
+// tree there would report "fresh" every time and never fire. The refresh
+// workflow writes `git show HEAD:data/game.json` to a temporary file and points
+// this at it.
 //
 // Educational, not investment advice.
 
@@ -558,11 +567,14 @@ export function stalenessReport(doc, today) {
 // --- the command line ----------------------------------------------------------
 
 function parseArgs(argv) {
-  const args = { prices: LIVE_PRICES_PATH, out: GAME_PATH, checkStale: false, today: null, quiet: false };
+  const args = {
+    prices: LIVE_PRICES_PATH, out: GAME_PATH, game: GAME_PATH, checkStale: false, today: null, quiet: false,
+  };
   for (let i = 0; i < argv.length; i += 1) {
     switch (argv[i]) {
       case '--prices': args.prices = argv[i + 1]; i += 1; break;
       case '--out': args.out = argv[i + 1]; i += 1; break;
+      case '--game': args.game = argv[i + 1]; i += 1; break;
       case '--today': args.today = argv[i + 1]; i += 1; break;
       case '--check-stale': args.checkStale = true; break;
       case '--quiet': args.quiet = true; break;
@@ -579,7 +591,7 @@ function main(argv) {
   const outPath = resolve(ROOT, args.out);
 
   if (args.checkStale) {
-    const gamePath = resolve(ROOT, GAME_PATH);
+    const gamePath = resolve(ROOT, args.game);
     const doc = existsSync(gamePath) ? JSON.parse(readFileSync(gamePath, 'utf8')) : null;
     const report = stalenessReport(doc, today);
     say(report.message);

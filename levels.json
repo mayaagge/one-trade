@@ -645,7 +645,7 @@
       "step": 0.1,
       "display": "number",
       "places": 1,
-      "rangeNote": "1 to 6, the slider levels 2 and 7 use. The ten answers all sit inside it, which tests/weekly.test.js checks against the live data: an answer above the top could not be guessed within 1 by anybody."
+      "rangeNote": "1 to 6, the slider levels 2 and 7 use. The ten answers all sit inside it - an answer above the top could not be guessed within 1 by anybody. tests/weekly.test.js checks that on the FROZEN snapshot, where it cannot move; scripts/check_weekly.mjs checks today's prices, after the refresh has committed them. This note said 'against the live data' until 19 December 2026, which was wrong and cost two days of prices: the test read the file the refresh rewrites minutes before it runs, so a market that moved the answers blocked the commit instead of colouring the run. See BUILD_LOG.md, session 2.53."
     },
     "pass": {
       "measure": "guess",
@@ -683,7 +683,7 @@
     "explain": "Effective bets counts independent sources of risk, not holdings. Holdings that move together collapse into one bet, and a quiet holding can take a big share of the money while adding little to the count - because the count measures risk, not money.",
     "why": "A new portfolio every Monday, the same one for every player, measured over the three years ending the Friday before. Nothing about your guess leaves the browser.",
     "revealLabel": "Separate bets this portfolio really makes",
-    "portfoliosNote": "Ten hand-built portfolios, each a lesson. None of them holds the same set of tickers as any of the 40 in guessPool or finalPool - those belong to Hypothesis 3, and a portfolio a player already met on level 2 is not a mystery. The answers are spread so that one number typed every week earns 3 stars on at most 3 of the 10: no four of them sit within a bet of each other. Both rules are checked against the live data by tests/weekly.test.js, not against numbers written down here, so a market that moves the answers together turns the run red instead of quietly making the challenge guessable. The bets below are what the committed data/game.json gave on 26 November 2026 and are a comment, never read by the game.",
+    "portfoliosNote": "Ten hand-built portfolios, each a lesson. None of them holds the same set of tickers as any of the 40 in guessPool or finalPool - those belong to Hypothesis 3, and a portfolio a player already met on level 2 is not a mystery. The answers are spread so that one number typed every week earns 3 stars on at most 4 of the 10: no five of them sit within a bet of each other. It was 3 and no four until 19 December 2026; ten fixed answers on a 1-to-6 slider turn out to sit near their packing limit, so any fixed set drifts across that line sooner or later - scripts/check_weekly.mjs carries the arithmetic. Both rules are computed from real covariance rather than from numbers written down here: tests/weekly.test.js checks them on the FROZEN snapshot, where a moving market cannot block a commit, and scripts/check_weekly.mjs reports them on today's prices after the refresh, where drift colours the run instead. The bets below are what the committed data/game.json gave on 26 November 2026 and are a comment, never read by the game.",
     "portfolios": [
       {
         "id": "w01",

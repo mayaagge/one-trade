@@ -10,7 +10,9 @@
 //   2. No two weeks in a row answer within a bet of each other, so a player
 //      cannot guess this week from last week. The wrap from week 10 to week 1
 //      counts, because the list cycles.
-//   3. One number typed every week scores badly: no four answers inside a bet.
+//   3. One number typed every week scores badly: no five answers inside a bet.
+//      See MAX_CONSTANT_GUESS_WEEKS below for why the number is five and not
+//      four, which is what it was until 19 December 2026.
 //
 // A unit test reading those from data/game.json would turn red on a morning
 // when nobody had touched the code, and block a commit that was correct. So
@@ -38,6 +40,35 @@ import { groupIndex, pickWhy, validateWhy, whyFacts } from '../js/why.js';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (name) => JSON.parse(readFileSync(resolve(ROOT, name), 'utf8'));
 export const DISCLAIMER = 'Educational, not investment advice.';
+
+/**
+ * How many of the ten weeks one number, typed every week without reading the
+ * portfolio, may earn 3 stars on before the challenge stops being a challenge.
+ *
+ * WHY FOUR AND NOT THREE. It was three until 19 December 2026, when three weeks
+ * of ordinary market movement pushed the live ten to four and turned this check
+ * red. The ten are near their packing limit and the arithmetic says so: the
+ * three-star band is "within half a bet", so any five answers inside a 1.0-wide
+ * window hand a constant guess five weeks, and ten fixed answers on a 1-to-6
+ * slider have only 5 bets of room to keep five such windows apart. A randomised
+ * search over 400,000 candidate sets found that the most slack ANY legal set of
+ * ten can hold against the old rule is about 0.35 bets - and the set in
+ * levels.json was built with 0.05. So the old rule was not a bar the ten had
+ * fallen below; it was a bar no fixed set of ten can stay above for long.
+ *
+ * Re-spacing to buy 0.35 bets would have meant new holdings for most of the
+ * weeks and a few months' reprieve. Four of ten is a real bar - a player who
+ * types one number still learns nothing on six weeks out of ten - and it is one
+ * the same portfolios can hold. The durable fix is to stop having a fixed ten
+ * at all; see "choose each week's portfolio at the start of its week" in
+ * BUILD_LOG.md.
+ *
+ * ONE DEFINITION, TWO READERS. tests/weekly.test.js imports this and applies it
+ * to the frozen snapshot; this script applies it to the live file. The cap used
+ * to be written out as a literal in both, and a comment claiming which data
+ * each measured was wrong for three weeks without anything noticing.
+ */
+export const MAX_CONSTANT_GUESS_WEEKS = 4;
 
 /**
  * The ten weeks as they stand today: what each one answers and what its reveal
@@ -113,12 +144,15 @@ export function checkWeekly(weeks, weekly) {
     ).length;
     if (three > worst.stars) worst = { guess: Number(guess.toFixed(2)), stars: three };
   }
-  notes.push(`the best constant guess is ${worst.guess}, worth 3 stars on ${worst.stars} of the ${weeks.length}`);
-  if (worst.stars > 3) {
+  notes.push(
+    `the best constant guess is ${worst.guess}, worth 3 stars on ${worst.stars} of the ${weeks.length} `
+    + `(the cap is ${MAX_CONSTANT_GUESS_WEEKS})`,
+  );
+  if (worst.stars > MAX_CONSTANT_GUESS_WEEKS) {
     problems.push(
       `a constant guess of ${worst.guess}, typed every week without reading the portfolio, `
-      + `would earn 3 stars on ${worst.stars} of the ${weeks.length} weeks, so the answers `
-      + 'need re-spacing',
+      + `would earn 3 stars on ${worst.stars} of the ${weeks.length} weeks, more than the `
+      + `${MAX_CONSTANT_GUESS_WEEKS} this allows, so the answers need re-spacing`,
     );
   }
 

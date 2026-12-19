@@ -54,6 +54,10 @@ name: Refresh game data
 # nobody reads. What does go red is data that is actually wrong (a gap, a missing
 # ticker, a short window: scripts/build_game_data.mjs refuses to write those) and
 # data that has gone stale, which is a silent outage rather than a bad evening.
+#
+# THE STALENESS QUESTION IS ASKED ON BOTH PATHS THAT SKIP THE COMMIT: after a
+# failed fetch, and after a failed test gate. Either way the game goes on
+# serving the file already in the repository, so either way its age matters.
 
 on:
   schedule:
@@ -162,6 +166,42 @@ jobs:
         env:
           ONE_TRADE_SKIP_CROSS_FETCH: '1'
         run: node --test "tests/**/*.test.js"
+
+      # THE SECOND WAY A RUN ENDS WITHOUT COMMITTING. The "stale" step above
+      # covers the first - Yahoo did not answer - and for three weeks that was
+      # the only one checked, which quietly assumed a failing test gate gets
+      # fixed the same evening. It does not always: the 19 December 2026 drift
+      # blocked the commit for two days running, and nothing counted the days.
+      # A blocked commit leaves the game on exactly the data a failed fetch
+      # would, so it earns exactly the same question.
+      #
+      # IT READS THE COMMITTED FILE, NOT THE WORKING TREE. By this point the
+      # rebuild has already written tonight's fresh prices to data/game.json,
+      # while the file the game is actually serving is the one at HEAD. Pointed
+      # at the working tree this check would print "fresh" on every blocked
+      # evening for a fortnight and never once fire - a check that reports a
+      # pass for work it did not do. Hence --game and `git show HEAD:`.
+      #
+      # always(), because a hard gate above has by definition just failed. No
+      # continue-on-error and not in the gate at the bottom: the run is already
+      # red from the tests, so this one has nothing left to colour. Its job is
+      # to SAY so, in an annotation somebody will read.
+      - name: Has the committed data gone stale, now that the commit is blocked?
+        id: staleblocked
+        if: always() && steps.tests.outcome == 'failure'
+        run: |
+          echo "::warning title=Commit blocked::The tests failed, so nothing was committed. The game keeps playing on the data already in the repository."
+          committed="$RUNNER_TEMP/committed-game.json"
+          if ! git show HEAD:data/game.json > "$committed" 2>/dev/null; then
+            echo "::error title=No committed data::HEAD has no data/game.json, so there is nothing for the game to fall back on."
+            exit 1
+          fi
+          if message=$(node scripts/build_game_data.mjs --check-stale --game "$committed"); then
+            echo "$message"
+            exit 0
+          fi
+          echo "::error title=Committed data has gone stale::${message:-build_game_data.mjs --check-stale failed}"
+          exit 1
 
       # data/live_prices.json is gitignored, so it is not in this list; --porcelain
       # strips to the path, which is compared whole rather than matched loosely.

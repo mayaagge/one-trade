@@ -195,3 +195,60 @@ test('the actions run on a supported Node runtime', () => {
   );
   assert.match(REFRESH, /setup-python@v7/);
 });
+
+test('both paths that skip the commit ask how old the committed data is', () => {
+  // THE HOLE THIS CLOSES. A run leaves the game on yesterday's file two ways:
+  // the fetch fails, or the test gate blocks the commit. Only the first was
+  // checked, so the 19 December 2026 drift held two days of prices back and
+  // nothing counted the days. Both paths now end in --check-stale.
+  const stale = /- name: [^\n]*stale[^\n]*\n\s+id: stale\n\s+if: ([^\n]+)/.exec(REFRESH);
+  assert.ok(stale, 'there is no step with id: stale');
+  assert.equal(stale[1].trim(), "steps.fetch.outputs.fetched != 'true'");
+
+  const blocked = /- name: [^\n]*\n\s+id: staleblocked\n\s+if: ([^\n]+)/.exec(REFRESH);
+  assert.ok(blocked, 'nothing checks staleness when the test gate blocks the commit');
+  assert.match(
+    blocked[1],
+    /always\(\)/,
+    'the step runs after a failed hard gate, so without always() it is skipped - '
+    + 'which is the one case it exists for',
+  );
+  assert.match(blocked[1], /steps\.tests\.outcome == 'failure'/);
+
+  // Both of them actually run the check, rather than only warning.
+  const body = REFRESH.slice(REFRESH.indexOf('id: staleblocked'));
+  assert.match(body, /--check-stale/, 'the blocked-commit step never runs the staleness check');
+});
+
+test('the blocked-commit check reads the committed file, not the rebuilt working tree', () => {
+  // By the time the test gate fails, the rebuild has already written tonight's
+  // prices to data/game.json. Asking THAT file its age answers "fresh" every
+  // evening forever: the file the game is serving is the one at HEAD. A check
+  // that cannot fail is worse than no check, because it reports a pass.
+  const body = REFRESH.slice(
+    REFRESH.indexOf('id: staleblocked'),
+    REFRESH.indexOf('- name: Refuse to commit anything but'),
+  );
+  assert.match(body, /git show HEAD:data\/game\.json/, 'it does not read the committed copy');
+  assert.match(body, /--check-stale --game/, 'it does not point --check-stale at the committed copy');
+  assert.ok(
+    !/--check-stale\s*$/m.test(body),
+    'it runs a bare --check-stale somewhere, which reads the rebuilt working tree',
+  );
+});
+
+test('the blocked-commit check is deliberately outside the colour gate', () => {
+  // It is not continue-on-error and not in the gate, and both are on purpose:
+  // it only ever runs when the hard test gate has already turned the run red,
+  // so it has no colour left to add. Listing it in the gate would be worse
+  // than useless - the gate's own `if:` has no always(), so on this path it
+  // never runs at all, and a reader would think the step was covered.
+  assert.ok(
+    !DATA_STEPS.includes('staleblocked'),
+    'staleblocked is in DATA_STEPS, which would require it in a gate that cannot run on its path',
+  );
+  assert.ok(
+    !gateExpression().includes('staleblocked'),
+    'the gate lists staleblocked, but the gate never runs when the test step fails hard',
+  );
+});

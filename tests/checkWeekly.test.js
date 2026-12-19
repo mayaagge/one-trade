@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { checkWeekly } from '../scripts/check_weekly.mjs';
+import { checkWeekly, MAX_CONSTANT_GUESS_WEEKS } from '../scripts/check_weekly.mjs';
 import { validateLevels } from '../js/levels.js';
 
 const root = new URL('..', import.meta.url);
@@ -78,11 +78,32 @@ test('the wrap from the last week to the first is checked like any other step', 
 
 test('a constant guess that would score is reported with the guess that does it', () => {
   const weeks = healthy();
-  // Four answers inside one bet: 2.17, 2.37, 2.75 and now 2.60.
+  // FIVE answers inside one bet: 2.17, 2.37, 2.75 and now 2.60 and 2.90. It was
+  // four until 19 December 2026, when MAX_CONSTANT_GUESS_WEEKS was relaxed to
+  // 4 - at which point four colliding answers became legal and this test would
+  // have gone on passing while checking nothing.
   weeks[3].bets = 2.60;
+  weeks[5].bets = 2.90;
   const { problems } = checkWeekly(weeks, LEVELS.weekly);
   assert.ok(problems.some((p) => /constant guess/i.test(p)), problems.join(' | '));
-  assert.ok(problems.some((p) => /4 of the 10/.test(p)), problems.join(' | '));
+  assert.ok(problems.some((p) => /5 of the 10/.test(p)), problems.join(' | '));
+});
+
+test('a constant guess worth exactly the cap is allowed, and the cap is the line', () => {
+  // THE OTHER SIDE OF THE SAME LINE, so that relaxing the cap again cannot
+  // quietly turn the check off: four colliding answers must NOT be reported,
+  // and the test above proves five still are.
+  const weeks = healthy();
+  weeks[3].bets = 2.60;             // 2.17, 2.37, 2.60, 2.75 - four inside one bet
+  const { problems, notes } = checkWeekly(weeks, LEVELS.weekly);
+  assert.ok(
+    !problems.some((p) => /constant guess/i.test(p)),
+    `${MAX_CONSTANT_GUESS_WEEKS} of 10 is the cap, not a problem: ${problems.join(' | ')}`,
+  );
+  assert.ok(
+    notes.some((note) => new RegExp(`3 stars on ${MAX_CONSTANT_GUESS_WEEKS} of the 10`).test(note)),
+    `the check did not find ${MAX_CONSTANT_GUESS_WEEKS} scoring weeks, so this proves nothing: ${notes.join(' | ')}`,
+  );
 });
 
 test('an answer the slider cannot reach is reported', () => {

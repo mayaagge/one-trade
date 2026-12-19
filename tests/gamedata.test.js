@@ -726,3 +726,36 @@ test('the frozen snapshot and the published rolling series still end on the free
   assert.equal(rolling.values.length, 2388, 'the published rolling series changed length');
   assert.equal(rolling.dates.at(-1), '2026-11-24', 'the published rolling series now runs past the freeze date');
 });
+
+test('--check-stale measures the file --game names, not the one in the working tree', () => {
+  // THE WHOLE POINT OF THE FLAG. The refresh asks this question on the evening
+  // a blocked commit left the game on yesterday's file - and by then the
+  // rebuild has already written tonight's prices over data/game.json. Reading
+  // the working tree would answer "fresh" every time and the check would never
+  // once fire. Driven as a subprocess, because what has to be true is that the
+  // COMMAND honours the flag: an exported function that takes a path proves
+  // nothing if main() still resolves GAME_PATH.
+  const dir = mkdtempSync(join(tmpdir(), 'one-trade-stale-'));
+  const old = join(dir, 'old-game.json');
+  const fresh = join(dir, 'fresh-game.json');
+  writeFileSync(old, JSON.stringify({ meta: { liveThrough: '2026-01-05' } }));
+  writeFileSync(fresh, JSON.stringify({ meta: { liveThrough: '2026-12-18' } }));
+
+  const check = (file) => spawnSync(
+    process.execPath,
+    [path('scripts/build_game_data.mjs'), '--check-stale', '--game', file, '--today', '2026-12-21'],
+    { encoding: 'utf8' },
+  );
+
+  const stale = check(old);
+  assert.equal(stale.status, 1, `a file ending 2026-01-05 is stale on 2026-12-21:\n${stale.stdout}`);
+  assert.match(stale.stdout, /2026-01-05/, 'the report does not name the date it read');
+
+  const recent = check(fresh);
+  assert.equal(recent.status, 0, `a file ending 2026-12-18 is not stale on 2026-12-21:\n${recent.stderr}`);
+  assert.match(recent.stdout, /2026-12-18/);
+
+  // And the two answers differ, so the flag is doing the choosing rather than
+  // the committed data/game.json answering both times.
+  assert.notEqual(stale.stdout, recent.stdout, '--game made no difference to what was measured');
+});
