@@ -7146,6 +7146,11 @@ was wrong from.
 
 ### The staleness guard only watched one of the two doors
 
+*(Superseded within the same session by "Four doors, one question" below. The
+`staleblocked` step described here was replaced by `stalefinal`. Kept because
+the reasoning about --game and the working tree carried straight over, and
+because counting the doors wrong is the mistake worth recording.)*
+
 A run leaves the game on yesterday's committed file two ways: the fetch fails,
 or the test gate blocks the commit. Only the first was checked. The 19 December
 drift blocked the commit two days running and nothing counted the days - which
@@ -7170,6 +7175,54 @@ give. A test says that out loud, so the next reader does not "fix" it.
 Proved by breaking it three ways - `--game` accepted but ignored, the step
 reading the working tree, `always()` dropped - each caught by exactly one test.
 
+### Four doors, one question
+
+"Two doors" was still counting wrong. A run ends without fresh prices in
+`data/game.json` four ways, not two:
+
+1. The fetch failed.
+2. The test gate blocked the commit.
+3. The "Refuse to commit anything but the three data files" guard failed.
+4. **Nothing changed, so nothing was committed.**
+
+The fourth is the dangerous one and it is the one that looks least like a
+problem. Every step succeeds, the commit step finds no diff and exits 0 on
+purpose - an evening the market did not move is not a failure - the colour gate
+finds nothing to report, and the run is a green tick. If Yahoo serves the same
+unchanged file for a fortnight, that is a silent outage wearing the exact
+appearance of a quiet fortnight.
+
+**Covering paths one at a time was the wrong shape.** Each needed a step and a
+condition of its own, which is three more chances to miss one, and two had
+already been missed. The question they are all asking is the same: is the
+data/game.json the game is actually serving too old? `git show HEAD:data/game.json`
+answers it directly, because HEAD carries tonight's prices when and only when
+tonight's commit landed. Paths 2, 3 and 4 never reach the commit; path 1 reaches
+it but commits only the puzzle ledger, leaving game.json exactly as it was.
+
+So `staleblocked`, one session old, is gone, and one `stalefinal` step runs at
+the end on `if: always()`, continue-on-error, listed in the gate like every
+other step that fails on data rather than on code. Being in the gate is what
+makes path 4 go red: it is the only step that fails there, so the gate has to
+fire on it alone.
+
+The early `stale` step stays. It overlaps on path 1, which is a duplicate
+annotation on one evening in a hundred and worth it: it carries the "Yahoo did
+not answer after 3 attempts" warning, which is a different thing to know.
+
+**The shell was driven end to end, not just read.** A throwaway git repository
+with a stale `data/game.json` committed and a *fresh* one in the working tree -
+the blocked-commit trap exactly - went red with the real message in the
+annotation; a fresh HEAD went green; a HEAD with no data/game.json at all said
+so rather than crashing. Worth doing because `if message=$(node ...)` capturing
+stdout from a command that exits 1 is the kind of shell that reads correctly
+and behaves otherwise.
+
+Proved by breaking the wiring four ways: `stalefinal` dropped from the gate
+(three tests fail, including the unchanged-data one), `always()` narrowed back
+to a single path, `--game` dropped so it reads the rebuilt working tree, and
+continue-on-error removed. Each caught, each by the test written for it.
+
 ### Future idea: freeze each week at the start of its week
 
 Every problem above comes from the same root: ten fixed portfolios whose answers
@@ -7190,6 +7243,6 @@ not in docs/PRD.md, and it wants deciding rather than assuming (CLAUDE.md rule
 9). Written down so the next person meeting a red `check_weekly` knows the
 re-spacing treadmill is optional.
 
-1,293 to **1,298 passing**.
+1,293 to **1,299 passing**.
 
 Educational, not investment advice.

@@ -55,9 +55,11 @@ name: Refresh game data
 # ticker, a short window: scripts/build_game_data.mjs refuses to write those) and
 # data that has gone stale, which is a silent outage rather than a bad evening.
 #
-# THE STALENESS QUESTION IS ASKED ON BOTH PATHS THAT SKIP THE COMMIT: after a
-# failed fetch, and after a failed test gate. Either way the game goes on
-# serving the file already in the repository, so either way its age matters.
+# THE STALENESS QUESTION IS ASKED ONCE, AT THE END, about the data/game.json at
+# HEAD - the file the game is actually serving. That covers every way a run can
+# end without fresh prices in it: a failed fetch, a blocked test gate, a failed
+# commit guard, or an evening when nothing changed at all and there was nothing
+# to commit. See the "stalefinal" step for why one question beats four.
 
 on:
   schedule:
@@ -167,42 +169,6 @@ jobs:
           ONE_TRADE_SKIP_CROSS_FETCH: '1'
         run: node --test "tests/**/*.test.js"
 
-      # THE SECOND WAY A RUN ENDS WITHOUT COMMITTING. The "stale" step above
-      # covers the first - Yahoo did not answer - and for three weeks that was
-      # the only one checked, which quietly assumed a failing test gate gets
-      # fixed the same evening. It does not always: the 19 December 2026 drift
-      # blocked the commit for two days running, and nothing counted the days.
-      # A blocked commit leaves the game on exactly the data a failed fetch
-      # would, so it earns exactly the same question.
-      #
-      # IT READS THE COMMITTED FILE, NOT THE WORKING TREE. By this point the
-      # rebuild has already written tonight's fresh prices to data/game.json,
-      # while the file the game is actually serving is the one at HEAD. Pointed
-      # at the working tree this check would print "fresh" on every blocked
-      # evening for a fortnight and never once fire - a check that reports a
-      # pass for work it did not do. Hence --game and `git show HEAD:`.
-      #
-      # always(), because a hard gate above has by definition just failed. No
-      # continue-on-error and not in the gate at the bottom: the run is already
-      # red from the tests, so this one has nothing left to colour. Its job is
-      # to SAY so, in an annotation somebody will read.
-      - name: Has the committed data gone stale, now that the commit is blocked?
-        id: staleblocked
-        if: always() && steps.tests.outcome == 'failure'
-        run: |
-          echo "::warning title=Commit blocked::The tests failed, so nothing was committed. The game keeps playing on the data already in the repository."
-          committed="$RUNNER_TEMP/committed-game.json"
-          if ! git show HEAD:data/game.json > "$committed" 2>/dev/null; then
-            echo "::error title=No committed data::HEAD has no data/game.json, so there is nothing for the game to fall back on."
-            exit 1
-          fi
-          if message=$(node scripts/build_game_data.mjs --check-stale --game "$committed"); then
-            echo "$message"
-            exit 0
-          fi
-          echo "::error title=Committed data has gone stale::${message:-build_game_data.mjs --check-stale failed}"
-          exit 1
-
       # data/live_prices.json is gitignored, so it is not in this list; --porcelain
       # strips to the path, which is compared whole rather than matched loosely.
       - name: Refuse to commit anything but the three data files this job owns
@@ -302,9 +268,69 @@ jobs:
         continue-on-error: true
         run: node --test tests/liveRolling.test.js tests/research.test.js tests/crash.test.js
 
+      # THE ONE QUESTION THAT MATTERS AT THE END: is the data/game.json the game
+      # is actually serving too old? Not "did tonight go well" - a run can fail
+      # every way imaginable and the game is fine if yesterday's prices are
+      # recent, and a run can look perfect while the game quietly rots.
+      #
+      # IT REPLACED A CHECK PER FAILURE PATH, which was the wrong shape. A run
+      # ends without fresh prices in data/game.json four ways, and they were
+      # being covered one at a time, each needing its own step and its own
+      # condition to stay correct:
+      #
+      #   1. The fetch failed. Covered since the beginning, by "stale" above.
+      #   2. The test gate blocked the commit. Added 19 December 2026, after the
+      #      weekly drift held two days of prices back and nothing counted them.
+      #   3. The "Refuse to commit anything but..." gate failed.
+      #   4. Nothing changed, so nothing was committed. THE WORST OF THE FOUR:
+      #      every step is green, the gate below finds nothing to report, and
+      #      the run is a tick while the game goes stale. If Yahoo serves the
+      #      same unchanged file for a fortnight, that is a silent outage that
+      #      looks exactly like a quiet fortnight.
+      #
+      # `git show HEAD:data/game.json` collapses all four into one question,
+      # because HEAD carries tonight's prices when and only when tonight's
+      # commit landed. Paths 2, 3 and 4 never reach the commit; path 1 reaches
+      # it but commits only the puzzle ledger, leaving game.json as it was.
+      #
+      # NOT THE WORKING TREE. On path 2 the rebuild has already written
+      # tonight's prices over data/game.json while the file being served is the
+      # one at HEAD, so reading the working tree would answer "fresh" on every
+      # blocked evening for a fortnight and never once fire - a check that
+      # reports a pass for work it did not do. Hence --game.
+      #
+      # always(), because three of the four paths get here only after something
+      # above has already failed. continue-on-error and in the gate below, like
+      # every other step that fails on data rather than on code: on path 4 it
+      # is the only thing that will fail, and the gate is what turns that into
+      # a red run.
+      - name: Is the data the game is serving still fresh?
+        id: stalefinal
+        if: always()
+        continue-on-error: true
+        run: |
+          committed="$RUNNER_TEMP/committed-game.json"
+          if ! git show HEAD:data/game.json > "$committed" 2>/dev/null; then
+            echo "::error title=No committed data::HEAD has no data/game.json, so there is nothing for the game to play on."
+            exit 1
+          fi
+          if message=$(node scripts/build_game_data.mjs --check-stale --game "$committed"); then
+            echo "$message"
+            exit 0
+          fi
+          echo "::error title=The game is serving stale data::${message:-build_game_data.mjs --check-stale failed}"
+          exit 1
+
       # THE RUN'S COLOUR. Every step above that can fail on data rather than on
       # code is continue-on-error, so the job keeps going and the commit still
       # happens; this is where those failures are added up.
+      #
+      # NO always() HERE, and it is not needed: this is an OR chain, so a run
+      # whose only problem is stale data fires it through stalefinal and goes
+      # red - which is the "nothing changed for a fortnight" case, the one that
+      # used to show a green tick over a stale game. The one path that skips
+      # this step is a hard test failure, where the run is already red and
+      # stalefinal has emitted its own annotation.
       #
       # outcome, NOT conclusion. continue-on-error rewrites a failed step's
       # CONCLUSION to success - that is what it is for - and leaves its OUTCOME
@@ -318,7 +344,8 @@ jobs:
           steps.levelcheck.outcome == 'failure' ||
           steps.poolcheck.outcome == 'failure' ||
           steps.weeklycheck.outcome == 'failure' ||
-          steps.crossfetch.outcome == 'failure'
+          steps.crossfetch.outcome == 'failure' ||
+          steps.stalefinal.outcome == 'failure'
         run: |
           echo "The data was committed if there was any to commit. These steps failed:"
           for step in \
@@ -328,7 +355,8 @@ jobs:
             "levelcheck:${{ steps.levelcheck.outcome }}" \
             "poolcheck:${{ steps.poolcheck.outcome }}" \
             "weeklycheck:${{ steps.weeklycheck.outcome }}" \
-            "crossfetch:${{ steps.crossfetch.outcome }}"; do
+            "crossfetch:${{ steps.crossfetch.outcome }}" \
+            "stalefinal:${{ steps.stalefinal.outcome }}"; do
             name=${step%%:*}
             outcome=${step#*:}
             if [ "$outcome" = "failure" ]; then

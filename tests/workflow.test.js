@@ -31,7 +31,9 @@ const REFRESH = readFileSync(path('.github/workflows/refresh.yml'), 'utf8');
 const TESTS_WORKFLOW = readFileSync(path('.github/workflows/test.yml'), 'utf8');
 
 /** The steps that may fail on data and must therefore not stop the job. */
-const DATA_STEPS = ['stale', 'rebuild', 'puzzle', 'levelcheck', 'poolcheck', 'weeklycheck', 'crossfetch'];
+const DATA_STEPS = [
+  'stale', 'rebuild', 'puzzle', 'levelcheck', 'poolcheck', 'weeklycheck', 'crossfetch', 'stalefinal',
+];
 
 /** The gate's `if:` expression, as written in the file. */
 function gateExpression() {
@@ -196,39 +198,31 @@ test('the actions run on a supported Node runtime', () => {
   assert.match(REFRESH, /setup-python@v7/);
 });
 
-test('both paths that skip the commit ask how old the committed data is', () => {
-  // THE HOLE THIS CLOSES. A run leaves the game on yesterday's file two ways:
-  // the fetch fails, or the test gate blocks the commit. Only the first was
-  // checked, so the 19 December 2026 drift held two days of prices back and
-  // nothing counted the days. Both paths now end in --check-stale.
-  const stale = /- name: [^\n]*stale[^\n]*\n\s+id: stale\n\s+if: ([^\n]+)/.exec(REFRESH);
-  assert.ok(stale, 'there is no step with id: stale');
-  assert.equal(stale[1].trim(), "steps.fetch.outputs.fetched != 'true'");
+// ------------------------------------------- the data the game is serving
 
-  const blocked = /- name: [^\n]*\n\s+id: staleblocked\n\s+if: ([^\n]+)/.exec(REFRESH);
-  assert.ok(blocked, 'nothing checks staleness when the test gate blocks the commit');
-  assert.match(
-    blocked[1],
-    /always\(\)/,
-    'the step runs after a failed hard gate, so without always() it is skipped - '
-    + 'which is the one case it exists for',
+test('every way a run can end without fresh prices still asks how old they are', () => {
+  // FOUR PATHS, ONE QUESTION. A run leaves data/game.json as it was when the
+  // fetch fails, when the test gate blocks the commit, when the commit guard
+  // refuses, or when nothing changed and there was nothing to commit. Each was
+  // being covered with a step of its own, which is three chances to miss one -
+  // and two of them HAD been missed. `git show HEAD:data/game.json` is fresh
+  // when and only when tonight's commit landed, so one step at the end covers
+  // all four. This test exists to stop it being narrowed back to a condition.
+  const step = /- name: [^\n]*\n\s+id: stalefinal\n\s+if: ([^\n]+)/.exec(REFRESH);
+  assert.ok(step, 'nothing asks how old the committed data is');
+  assert.equal(
+    step[1].trim(),
+    'always()',
+    'the final staleness check is conditional, so some path to a stale game skips it',
   );
-  assert.match(blocked[1], /steps\.tests\.outcome == 'failure'/);
-
-  // Both of them actually run the check, rather than only warning.
-  const body = REFRESH.slice(REFRESH.indexOf('id: staleblocked'));
-  assert.match(body, /--check-stale/, 'the blocked-commit step never runs the staleness check');
 });
 
-test('the blocked-commit check reads the committed file, not the rebuilt working tree', () => {
-  // By the time the test gate fails, the rebuild has already written tonight's
-  // prices to data/game.json. Asking THAT file its age answers "fresh" every
-  // evening forever: the file the game is serving is the one at HEAD. A check
-  // that cannot fail is worse than no check, because it reports a pass.
-  const body = REFRESH.slice(
-    REFRESH.indexOf('id: staleblocked'),
-    REFRESH.indexOf('- name: Refuse to commit anything but'),
-  );
+test('the final staleness check reads HEAD, not the rebuilt working tree', () => {
+  // On the blocked-commit path the rebuild has already written tonight's
+  // prices over data/game.json, while the file being served is the one at
+  // HEAD. Pointed at the working tree this answers "fresh" every evening
+  // forever: a check that cannot fail reports a pass for work it did not do.
+  const body = REFRESH.slice(REFRESH.indexOf('id: stalefinal'));
   assert.match(body, /git show HEAD:data\/game\.json/, 'it does not read the committed copy');
   assert.match(body, /--check-stale --game/, 'it does not point --check-stale at the committed copy');
   assert.ok(
@@ -237,18 +231,31 @@ test('the blocked-commit check reads the committed file, not the rebuilt working
   );
 });
 
-test('the blocked-commit check is deliberately outside the colour gate', () => {
-  // It is not continue-on-error and not in the gate, and both are on purpose:
-  // it only ever runs when the hard test gate has already turned the run red,
-  // so it has no colour left to add. Listing it in the gate would be worse
-  // than useless - the gate's own `if:` has no always(), so on this path it
-  // never runs at all, and a reader would think the step was covered.
-  assert.ok(
-    !DATA_STEPS.includes('staleblocked'),
-    'staleblocked is in DATA_STEPS, which would require it in a gate that cannot run on its path',
+test('an evening when nothing changed goes red if the game has gone stale', () => {
+  // THE CASE THAT USED TO LOOK GREEN, and the reason the check is in the gate
+  // rather than left to annotate. Yahoo serving the same unchanged file for a
+  // fortnight fails no step: the fetch works, the rebuild works, the tests
+  // pass, and the commit step finds nothing to commit and exits 0. Every other
+  // entry below is a success and the run is a tick, while the game quietly
+  // rots. stalefinal is the only thing that fails, so the gate has to fire on
+  // it alone.
+  assert.equal(
+    gateFires({ stalefinal: 'failure' }),
+    true,
+    'a run whose only problem is stale data stays green',
   );
-  assert.ok(
-    !gateExpression().includes('staleblocked'),
-    'the gate lists staleblocked, but the gate never runs when the test step fails hard',
-  );
+  assert.equal(gateFires({}), false, 'an ordinary evening is supposed to stay green');
+});
+
+test('the commit step reports no change rather than failing, which is why the gate is needed', () => {
+  // Pinning the other half of the case above: "nothing to commit" is a
+  // SUCCESS, deliberately - an evening the market did not move is not a
+  // failure. That is exactly why it cannot be the thing that catches a stale
+  // game, and why stalefinal reads HEAD instead of watching for a commit.
+  const start = REFRESH.indexOf('- name: Commit, if the data changed');
+  assert.notEqual(start, -1, 'there is no commit step');
+  const next = REFRESH.indexOf('\n      - name: ', start + 1);
+  const body = REFRESH.slice(start, next === -1 ? undefined : next);
+  assert.match(body, /No change: prices and puzzles are both unchanged/);
+  assert.match(body, /exit 0/, 'an unchanged evening is supposed to succeed, not fail');
 });
