@@ -27,6 +27,7 @@ const read = (name) => readFileSync(fileURLToPath(new URL(name, root)), 'utf8');
 
 const PRD = read('docs/PRD.md');
 const CLAUDE = read('CLAUDE.md');
+const EXPORT_SCRIPT = read('scripts/export_guesses.mjs');
 
 const DAY = 24 * 60 * 60 * 1000;
 /** PREREG.md's registered collection window, in days. Not ours to change. */
@@ -140,6 +141,25 @@ test("CLAUDE.md's export dates are the PRD's export dates", () => {
   for (const date of exports) {
     assert.ok(CLAUDE.includes(short(date)),
       `CLAUDE.md does not name the export run on ${short(date)}`);
+  }
+});
+
+test("the export script's own header names the same three dates", () => {
+  // THE THIRD COPY, and the one nothing was reading. The PRD and CLAUDE.md
+  // were held to each other by the test above while scripts/export_guesses.mjs
+  // carried its own list a day early on all three - and it is the file
+  // somebody actually has open when they run the export, so it is the copy
+  // most likely to be believed. Its header even contradicted itself, naming
+  // 14 February while calling it "launch plus 80 days".
+  //
+  // UPPER CASE, because the header shouts the schedule: "27 DECEMBER 2026".
+  // Matched case-insensitively so the test is about the dates, not the style.
+  const short = (date) => `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+  for (const date of exports) {
+    assert.ok(
+      EXPORT_SCRIPT.toLowerCase().includes(short(date).toLowerCase()),
+      `scripts/export_guesses.mjs does not name the export run on ${short(date)}`,
+    );
   }
 });
 

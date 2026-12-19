@@ -7185,12 +7185,26 @@ reading the working tree, `always()` dropped - each caught by exactly one test.
 3. The "Refuse to commit anything but the three data files" guard failed.
 4. **Nothing changed, so nothing was committed.**
 
-The fourth is the dangerous one and it is the one that looks least like a
-problem. Every step succeeds, the commit step finds no diff and exits 0 on
-purpose - an evening the market did not move is not a failure - the colour gate
-finds nothing to report, and the run is a green tick. If Yahoo serves the same
-unchanged file for a fortnight, that is a silent outage wearing the exact
-appearance of a quiet fortnight.
+**And a fifth, found by dispatching the job rather than reasoning about it,
+which is the one that actually bites.** The fetch SUCCEEDS, the commit lands,
+and the prices inside it are yesterday's. `stale` is skipped because it only
+asks when the fetch failed; the rebuild succeeds; the commit goes through;
+every step is green. Nothing in the job was measuring how old the data was.
+
+Not hypothetical: 17 and 18 December 2026 both committed "live prices through
+2026-12-16", two evenings running, green both times. Inside the 5-weekday
+allowance, so nothing was wrong yet - but nothing was watching either.
+
+**And the fourth turned out to be the rare one, not the dangerous one.** The
+Saturday dispatch was expected to exercise it: the market was closed, so the
+prices should have come back unchanged and nothing should have been committed.
+A commit landed anyway. `meta.liveThrough` stayed on 2026-12-18 and the window
+stayed at 766 rows, but 734 of them changed - by at most **1.3e-6** in a daily
+return, which is Yahoo re-adjusting old closes, the effect docs/PRD.md already
+documents for dividend payers. So data/game.json differs on nearly every run
+and there is nearly always something to commit. Path 4 is still reachable (two
+runs on the same day) and still worth covering; it is just not what goes
+wrong.
 
 **Covering paths one at a time was the wrong shape.** Each needed a step and a
 condition of its own, which is three more chances to miss one, and two had
@@ -7243,6 +7257,22 @@ not in docs/PRD.md, and it wants deciding rather than assuming (CLAUDE.md rule
 9). Written down so the next person meeting a red `check_weekly` knows the
 re-spacing treadmill is optional.
 
-1,293 to **1,299 passing**.
+### The export schedule's third copy was a day early
+
+`scripts/export_guesses.mjs` told whoever opens it to run the export on 26
+December, 25 January and 14 February. All three are a day early, and the header
+contradicted itself: it named 14 February while calling it "launch plus 80
+days", and launch plus 80 is the 15th. The `launch` tag is 27 November 2026, so
+the schedule is launch + 30, + 60 and + 80: **27 December 2026, 26 January 2027
+and 15 February 2027**.
+
+docs/PRD.md and CLAUDE.md had it right the whole time, because
+tests/launchWindow.test.js holds those two to each other - and never read this
+file. A third copy that nothing checks is the copy that drifts, and this one is
+the copy somebody has open at the moment they run the command. The test reads
+all three now. Proved by restoring the old dates: it fails and names the date
+it could not find.
+
+1,293 to **1,300 passing**.
 
 Educational, not investment advice.

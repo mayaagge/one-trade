@@ -282,16 +282,33 @@ jobs:
       #   2. The test gate blocked the commit. Added 19 December 2026, after the
       #      weekly drift held two days of prices back and nothing counted them.
       #   3. The "Refuse to commit anything but..." gate failed.
-      #   4. Nothing changed, so nothing was committed. THE WORST OF THE FOUR:
-      #      every step is green, the gate below finds nothing to report, and
-      #      the run is a tick while the game goes stale. If Yahoo serves the
-      #      same unchanged file for a fortnight, that is a silent outage that
-      #      looks exactly like a quiet fortnight.
+      #   4. Nothing changed, so nothing was committed.
       #
-      # `git show HEAD:data/game.json` collapses all four into one question,
-      # because HEAD carries tonight's prices when and only when tonight's
-      # commit landed. Paths 2, 3 and 4 never reach the commit; path 1 reaches
-      # it but commits only the puzzle ledger, leaving game.json as it was.
+      # AND A FIFTH THAT IS THE REAL ONE: the fetch SUCCEEDS, the commit lands,
+      # and the prices in it are the same prices as yesterday. "stale" above is
+      # skipped, because it only asks when the fetch failed; the rebuild
+      # succeeds; the commit goes through; every step is green. Nothing in the
+      # job was measuring how old the data actually was. This is not
+      # hypothetical - 17 and 18 December 2026 both committed "live prices
+      # through 2026-12-16", two evenings in a row, and the run was green both
+      # times. It was inside the 5-weekday allowance so nothing was wrong yet,
+      # but nothing was watching either.
+      #
+      # Path 4 turns out to be the RARE one, not the dangerous one: Yahoo
+      # re-adjusts old closes between fetches (docs/PRD.md, data sources), so
+      # data/game.json changes by about 1e-6 per return on almost every run and
+      # there is nearly always something to commit. It is listed because it is
+      # still reachable - two runs on the same day, say - not because it is
+      # what goes wrong.
+      #
+      # `git show HEAD:data/game.json` collapses all five into one question,
+      # and it is the right question precisely because it does not care how the
+      # run went. It reads the meta.liveThrough of the file being served and
+      # asks how many weekdays old it is, so a commit that landed with
+      # yesterday's prices in it answers exactly the same as a commit that
+      # never happened. Paths 2, 3 and 4 never reach the commit; path 1 reaches
+      # it but leaves game.json as it was; path 5 commits a file whose prices
+      # did not move.
       #
       # NOT THE WORKING TREE. On path 2 the rebuild has already written
       # tonight's prices over data/game.json while the file being served is the
