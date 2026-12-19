@@ -3,8 +3,8 @@
 // GUESSES_PLAYTEST Analytics Engine datasets and writes them to local JSON
 // files, before Cloudflare's retention window deletes them.
 //
-// RUN MONTHLY: 27 DECEMBER 2026, 26 JANUARY 2027 WHEN COLLECTION CLOSES, AND
-// 15 FEBRUARY 2027 AT THE LATEST. Cloudflare's own docs put Workers Analytics
+// RUN MONTHLY: 27 DECEMBER 2026, 27 JANUARY 2027 THE DAY AFTER COLLECTION
+// CLOSES, AND 15 FEBRUARY 2027 AT THE LATEST. Cloudflare's own docs put Workers Analytics
 // Engine retention at about three months (90-92 days); Hypothesis 3's
 // registered collection window alone is 60 days, so 15 February - launch plus
 // 80 days - leaves about ten days of margin without leaning on the exact upper
@@ -14,13 +14,19 @@
 // still in each dataset - never an append - so running it again never
 // duplicates anything and running it early costs nothing.
 //
-// ALL THREE DATES WERE A DAY EARLY until 19 December 2026, and the comment
-// contradicted itself: it named 14 February while calling it "launch plus 80
-// days", and launch plus 80 is the 15th. The `launch` tag is 27 November 2026,
-// so the schedule is launch + 30, + 60 and + 80. docs/PRD.md and CLAUDE.md had
-// the right dates all along; this file is the one that drifted, because
-// tests/launchWindow.test.js holds those two to each other and never read
-// this header. It does now.
+// WHY THE MIDDLE RUN IS THE DAY AFTER THE CLOSE, not the close itself.
+// Collection ends at 22:20:16 UTC on 26 January 2027 - the `launch` tag plus
+// 60 days, to the second. An export run during the day on the 26th would pull
+// the rows and miss the last hours of them, which is a quiet way to lose data
+// nobody would notice until the analysis. The 27th cannot be early. The PRD
+// said the 26th until 19 December 2026 and now says the 27th, with the reason.
+//
+// ALL THREE DATES WERE ALSO A DAY EARLY in this file until 19 December 2026,
+// and the comment contradicted itself: it named 14 February while calling it
+// "launch plus 80 days", and launch plus 80 is the 15th. docs/PRD.md and
+// CLAUDE.md had the right dates all along; this file is the one that drifted,
+// because tests/launchWindow.test.js holds those two to each other and never
+// read this header. It does now.
 //
 // Needs two environment variables, never hardcoded (CLAUDE.md rule 7):
 //   CLOUDFLARE_ACCOUNT_ID   - from `npx wrangler whoami` in worker/

@@ -108,10 +108,18 @@ test('the three export dates are the schedule the PRD describes', () => {
   assert.ok(after(exports[0]) >= 28 && after(exports[0]) <= 31,
     `the first export is ${after(exports[0])} days after launch`);
 
-  // The second IS the close. Milestone 4 says "when collection closes", and a
-  // second date near it would be two claims about the same day.
-  assert.equal(dayOf(exports[1]), dayOf(closes),
-    'the middle export is not the day collection closes');
+  // The second is the day AFTER the close, and the distinction is the point.
+  // Collection ends at 22:20:16 UTC, not at midnight, so an export run during
+  // the close day pulls the rows with the last hours of them still to come -
+  // a quiet way to lose data that nobody would notice until the analysis. The
+  // PRD said the close day itself until 19 December 2026.
+  //
+  // Pinned as "the next day", not as a literal date, so it stays correct if
+  // the launch tag or the 60-day window ever move.
+  assert.equal(dayOf(exports[1]), dayOf(closes) + DAY,
+    'the middle export is not the day after collection closes');
+  assert.ok(dayOf(exports[1]) > closes.getTime(),
+    'the middle export runs before collection has actually closed');
 
   // The last is the deadline, exactly.
   assert.equal(after(exports[2]), LAST_EXPORT_DAY,

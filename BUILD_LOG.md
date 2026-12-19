@@ -7273,6 +7273,24 @@ the copy somebody has open at the moment they run the command. The test reads
 all three now. Proved by restoring the old dates: it fails and names the date
 it could not find.
 
+**And the middle run moved a day, which is a change to the PRD rather than a
+correction to it.** Collection closes at 22:20:16 UTC on 26 January 2027, not
+at midnight, so an export run during that day pulls the rows with the last
+hours of them still to come - data lost quietly, and not noticed until the
+analysis. The middle export is now **27 January 2027**, the day after.
+
+Changed in all four places at once: docs/PRD.md's launch-window table and its
+prose paragraph, CLAUDE.md, this script's header, and the test, which now pins
+"the day after the close" as an offset rather than as a literal date, so it
+stays right if the tag or the 60-day window ever move. A second assertion
+checks the export falls after the close instant, not merely on a later day.
+
+**The registered window did not move.** Hypothesis 3 still reads rows
+timestamped at or after the tag and before 26 January 2027, 22:20:16 UTC, and
+PREREG.md names no export dates at all. Exactly two lines of the PRD changed,
+both about when somebody runs a command. Proved by reverting the PRD cell: two
+tests fail and name the day.
+
 1,293 to **1,300 passing**.
 
 Educational, not investment advice.

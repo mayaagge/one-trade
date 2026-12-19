@@ -53,7 +53,7 @@ I am a first-year at UChicago. I know Python, JavaScript, web pages, Github, and
 - Make test fixtures: python tests/make_fixtures.py
 - npm run export: pulls the guess records out of Analytics Engine to
   data/guess_exports/. Run it monthly once collection starts - 27 Dec 2026,
-  26 Jan 2027, and 15 Feb 2027 at the latest - with .env filled in. Not from
+  27 Jan 2027, and 15 Feb 2027 at the latest - with .env filled in. Not from
   a terminal you deploy the Worker from. Those dates count from the `launch`
   tag (27 Nov 2026, 22:20:16 UTC), which is the one definition of launch.
 - npm run shots: screenshots every screen at phone width in both colour
