@@ -6,8 +6,12 @@
 //
 //   * THE TEN COULD BE GUESSABLE. If four of the ten answers sit within a bet of
 //     each other, one number typed every week earns 3 stars most weeks and the
-//     challenge teaches nothing. The rule is at most 3 of the 10, and it is
-//     checked against the live data rather than against numbers written here.
+//     challenge teaches nothing. The rule is at most 3 of the 10, measured from
+//     real covariance over the FROZEN snapshot - never over data/game.json,
+//     which the refresh rebuilds minutes before these tests run. Whether the
+//     LIVE ten have drifted together is scripts/check_weekly.mjs's job, after
+//     the commit. See the note on FROZEN below for what went wrong when this
+//     file got that backwards.
 //   * THE WEEK COULD DRIFT. Every player in a week has to get the same answer,
 //     so the window ends on the Friday before the Monday - not on the latest
 //     day - and the answer must not move as the week's refreshes land.
@@ -45,14 +49,42 @@ const WEEKLY = LEVELS.weekly;
 const WHY = validateWhy(readJson('why.json'));
 const GROUPS = groupIndex(readJson('tickers.json'));
 
+// THE FROZEN SNAPSHOT, AND EVERY MARKET FACT ABOUT THE TEN IS MEASURED ON IT.
+// scripts/check_weekly.mjs has said so since it was written: "A unit test
+// reading those from data/game.json would turn red on a morning when nobody
+// had touched the code, and block a commit that was correct. So
+// tests/weekly.test.js checks them on the FROZEN snapshot, which cannot move,
+// and this reports them on the live file AFTER the commit."
+//
+// It did not. betsOn() read data/game.json - the file the refresh job rebuilds
+// minutes before these tests run - and the comment above this file's own
+// version of the rule claimed that as a virtue. On 19 December 2026 the ten
+// drifted together on live prices, two of these tests went red, and the hard
+// test gate withheld two days of perfectly good prices from the game. Exactly
+// the failure the comment in check_weekly.mjs predicted.
+//
+// data/prices.json never moves, so these tests never move either. What the
+// LIVE prices are doing is the job of scripts/check_weekly.mjs, which the
+// refresh runs after the commit with continue-on-error: it colours the run and
+// never withholds a day's prices - the same bargain check_levels.mjs and
+// build_puzzles.mjs --check already make.
+const FROZEN = frozenGameDoc(readJson('data/prices.json'));
+
 const copy = () => JSON.parse(JSON.stringify(LEVELS));
 
-/** This portfolio's effective bets over a window ending on `endDate`. */
-function betsOn(dollars, endDate = null, days = WEEKLY.window.days) {
+/**
+ * This portfolio's effective bets, on the frozen snapshot.
+ *
+ * `doc` exists so the window-mechanics tests further down can still hand in
+ * data/game.json, which is what they are about. Anything measuring HOW THE TEN
+ * ARE SPACED must leave it alone: that is a fact about the market, and belongs
+ * to check_weekly.mjs after the commit.
+ */
+function betsOn(dollars, endDate = null, days = WEEKLY.window.days, doc = FROZEN) {
   const { tickers, weights } = weightsFromDollars(dollars);
   const window = endDate === null
-    ? gameWindow(GAME, tickers, days)
-    : windowEndingOn(GAME, tickers, days, endDate);
+    ? gameWindow(doc, tickers, days)
+    : windowEndingOn(doc, tickers, days, endDate);
   return { bets: effectiveBets(weights, covariance(windowMatrix(window, tickers))), days: window.days };
 }
 
@@ -100,10 +132,30 @@ test('no weekly portfolio is one of the Hypothesis 3 pool portfolios', () => {
   }
 });
 
+test('the spacing rules measure the frozen snapshot, not the file the refresh rewrites', () => {
+  // A GUARD, BECAUSE A COMMENT DID NOT HOLD. check_weekly.mjs has described
+  // this split since it was written and the code did the opposite anyway, for
+  // long enough that a market drift eventually blocked two days of prices. A
+  // known-answer test is the right shape here precisely because the snapshot
+  // is frozen: data/prices.json cannot move, so this number cannot either, and
+  // repointing betsOn() at data/game.json changes it.
+  const w01 = WEEKLY.portfolios[0];
+  assert.equal(betsOn(w01.dollars).days, WEEKLY.window.days, 'the frozen window is short');
+  assert.ok(
+    Math.abs(betsOn(w01.dollars).bets - 1.114465811645276) < 1e-9,
+    `w01 answers ${betsOn(w01.dollars).bets} on the frozen snapshot, not the frozen value - `
+    + 'betsOn() is reading something that moves, which is what blocked the 19 December refresh',
+  );
+});
+
 test('one number typed every week earns 3 stars on at most 3 of the 10', () => {
-  // THE POINT OF THE SET. Computed from the live data, not from numbers written
-  // down here: if a refresh moves the answers together, this goes red and the
-  // ten need re-spacing, which is exactly when somebody should be told.
+  // THE POINT OF THE SET. Computed from the frozen prices rather than from
+  // numbers written down here, so the rule is checked against real covariance
+  // and not against an author's arithmetic - but from prices that cannot move,
+  // so a market drift cannot turn this red and block a commit. When the LIVE
+  // ten drift together, scripts/check_weekly.mjs says so after the commit and
+  // the run goes amber-not-blocked; that is when somebody should be told, and
+  // re-spacing the ten is an edit to levels.json and a decision for a person.
   const level = WEEKLY;
   const answers = WEEKLY.portfolios.map((p) => betsOn(p.dollars).bets);
 
@@ -370,11 +422,8 @@ test('the weekly scores like level 2: a star for guessing, then the two bands', 
 // Which card a portfolio earns depends on thresholds - 3 bets for manyBets, 2
 // for fewBets - and a weekly answer sitting near one of them would flip card
 // when the market moved, turning a correct commit red for a reason nobody
-// introduced. data/prices.json never moves, so this test never does either.
-// What the LIVE prices are doing is reported by scripts/check_weekly.mjs,
-// which the refresh runs after the commit and which colours the run instead of
-// blocking it - the same bargain scripts/build_puzzles.mjs --check already makes.
-const FROZEN = frozenGameDoc(readJson('data/prices.json'));
+// introduced. So these read FROZEN too, declared with the other fixtures at
+// the top of this file along with the reasoning.
 
 /** The card a weekly portfolio earns, over whichever prices are handed in. */
 function weeklyCard(doc, dollars) {
