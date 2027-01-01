@@ -1,6 +1,6 @@
 {
  "meta": {
-  "liveThrough": "2026-12-30",
+  "liveThrough": "2026-12-31",
   "timeZone": "America/New_York",
   "windowDays": 252,
   "answersFrom": "levels.json, level 1 buckets",
@@ -30,108 +30,13 @@
   ],
   "builtBy": "scripts/build_puzzles.mjs",
   "slicedFrom": "data/puzzles.json",
-  "from": "2026-12-31",
-  "to": "2027-01-07",
+  "from": "2027-01-01",
+  "to": "2027-01-08",
   "sliceNote": "Today through today + 7 days, copied out of data/puzzles.json without being rebuilt. The ledger is the full record and keeps every day ever played; this is the only puzzle file the game loads, so that opening the page does not download a year of past answers.",
   "wordsNote": "The answers and surprise lines below are copied from levels.json at build time. An entry stores only keys - \"same\", \"A\" - and the screen loads this file and tickers.json and nothing else, so the words have to travel with the keys. levels.json stays the one place they are written.",
   "disclaimer": "Educational, not investment advice."
  },
  "entries": [
-  {
-   "date": "2026-12-31",
-   "builtFrom": {
-    "liveThrough": "2026-12-29",
-    "levelsVersion": 1
-   },
-   "window": {
-    "days": 252,
-    "from": "2025-12-29",
-    "to": "2026-12-29"
-   },
-   "noRepeatDays": 14,
-   "relaxed": false,
-   "singleAnswer": "partly",
-   "surpriseKind": "A",
-   "pairs": [
-    {
-     "a": "BND",
-     "b": "LQD",
-     "correlation": 0.937251650981,
-     "answer": "same",
-     "groups": [
-      "bonds_and_gold",
-      "bonds_and_gold"
-     ],
-     "surprise": null
-    },
-    {
-     "a": "NVDA",
-     "b": "GS",
-     "correlation": 0.504136825178,
-     "answer": "partly",
-     "groups": [
-      "ai_stocks",
-      "banks"
-     ],
-     "surprise": null
-    },
-    {
-     "a": "JPM",
-     "b": "LQD",
-     "correlation": 0.179126444742,
-     "answer": "different",
-     "groups": [
-      "banks",
-      "bonds_and_gold"
-     ],
-     "surprise": null
-    },
-    {
-     "a": "VWO",
-     "b": "TLT",
-     "correlation": 0.1423820322,
-     "answer": "different",
-     "groups": [
-      "international_funds",
-      "bonds_and_gold"
-     ],
-     "surprise": null
-    },
-    {
-     "a": "VXUS",
-     "b": "VTI",
-     "correlation": 0.865475289116,
-     "answer": "same",
-     "groups": [
-      "international_funds",
-      "core_us_funds"
-     ],
-     "surprise": "A"
-    }
-   ],
-   "counts": {
-    "candidates": 687,
-    "byAnswer": {
-     "same": 24,
-     "partly": 159,
-     "different": 504
-    },
-    "bySurpriseKind": {
-     "A": 10,
-     "B": 35
-    },
-    "dropped": {
-     "shortWindow": 0,
-     "guardBand": 93,
-     "missingTicker": 0
-    },
-    "freeAfterNoRepeat": {
-     "same": 9,
-     "partly": 131,
-     "different": 477
-    }
-   }
-  },
   {
    "date": "2027-01-01",
    "builtFrom": {
@@ -230,13 +135,13 @@
   {
    "date": "2027-01-02",
    "builtFrom": {
-    "liveThrough": "2026-12-30",
+    "liveThrough": "2026-12-31",
     "levelsVersion": 1
    },
    "window": {
     "days": 252,
-    "from": "2025-12-30",
-    "to": "2026-12-30"
+    "from": "2025-12-31",
+    "to": "2026-12-31"
    },
    "noRepeatDays": 14,
    "relaxed": false,
@@ -246,7 +151,7 @@
     {
      "a": "NVDA",
      "b": "AVGO",
-     "correlation": 0.49220445857,
+     "correlation": 0.492598461281,
      "answer": "partly",
      "groups": [
       "ai_stocks",
@@ -257,7 +162,7 @@
     {
      "a": "AAPL",
      "b": "VOO",
-     "correlation": 0.370848401872,
+     "correlation": 0.371915586591,
      "answer": "partly",
      "groups": [
       "other_large_tech",
@@ -266,31 +171,31 @@
      "surprise": null
     },
     {
-     "a": "ORCL",
-     "b": "ABBV",
-     "correlation": -0.199009563145,
+     "a": "BAC",
+     "b": "CVX",
+     "correlation": -0.074597862656,
      "answer": "different",
      "groups": [
-      "ai_stocks",
-      "health_care"
+      "banks",
+      "energy"
      ],
      "surprise": null
     },
     {
-     "a": "XOM",
-     "b": "JNJ",
-     "correlation": 0.097439307238,
+     "a": "AVGO",
+     "b": "WMT",
+     "correlation": -0.187255523098,
      "answer": "different",
      "groups": [
-      "energy",
-      "health_care"
+      "ai_stocks",
+      "consumer_staples"
      ],
      "surprise": null
     },
     {
      "a": "VXUS",
      "b": "QQQ",
-     "correlation": 0.823457865203,
+     "correlation": 0.823568720516,
      "answer": "same",
      "groups": [
       "international_funds",
@@ -318,20 +223,20 @@
     "freeAfterNoRepeat": {
      "same": 8,
      "partly": 132,
-     "different": 475
+     "different": 474
     }
    }
   },
   {
    "date": "2027-01-03",
    "builtFrom": {
-    "liveThrough": "2026-12-30",
+    "liveThrough": "2026-12-31",
     "levelsVersion": 1
    },
    "window": {
     "days": 252,
-    "from": "2025-12-30",
-    "to": "2026-12-30"
+    "from": "2025-12-31",
+    "to": "2026-12-31"
    },
    "noRepeatDays": 14,
    "relaxed": false,
@@ -339,57 +244,57 @@
    "surpriseKind": "B",
    "pairs": [
     {
-     "a": "VWO",
-     "b": "VOO",
-     "correlation": 0.842054955854,
+     "a": "BND",
+     "b": "TLT",
+     "correlation": 0.928433459793,
      "answer": "same",
      "groups": [
-      "international_funds",
-      "core_us_funds"
+      "bonds_and_gold",
+      "bonds_and_gold"
      ],
-     "surprise": "A"
+     "surprise": null
     },
     {
-     "a": "MRVL",
+     "a": "JPM",
      "b": "VEA",
-     "correlation": 0.553042936256,
+     "correlation": 0.496708171351,
      "answer": "partly",
      "groups": [
-      "ai_stocks",
+      "banks",
       "international_funds"
      ],
      "surprise": null
     },
     {
-     "a": "ANET",
-     "b": "CSCO",
-     "correlation": 0.569681526175,
+     "a": "ORCL",
+     "b": "VOO",
+     "correlation": 0.555552953344,
      "answer": "partly",
      "groups": [
       "ai_stocks",
-      "other_large_tech"
-     ],
-     "surprise": null
-    },
-    {
-     "a": "JNJ",
-     "b": "VOO",
-     "correlation": -0.010304064113,
-     "answer": "different",
-     "groups": [
-      "health_care",
       "core_us_funds"
      ],
      "surprise": null
     },
     {
-     "a": "BND",
-     "b": "GLD",
-     "correlation": 0.241192847822,
+     "a": "WMT",
+     "b": "VOO",
+     "correlation": 0.034296894104,
      "answer": "different",
      "groups": [
-      "bonds_and_gold",
-      "bonds_and_gold"
+      "consumer_staples",
+      "core_us_funds"
+     ],
+     "surprise": null
+    },
+    {
+     "a": "CRM",
+     "b": "CSCO",
+     "correlation": -0.054691055131,
+     "answer": "different",
+     "groups": [
+      "other_large_tech",
+      "other_large_tech"
      ],
      "surprise": "B"
     }
@@ -413,20 +318,20 @@
     "freeAfterNoRepeat": {
      "same": 8,
      "partly": 132,
-     "different": 475
+     "different": 474
     }
    }
   },
   {
    "date": "2027-01-04",
    "builtFrom": {
-    "liveThrough": "2026-12-30",
+    "liveThrough": "2026-12-31",
     "levelsVersion": 1
    },
    "window": {
     "days": 252,
-    "from": "2025-12-30",
-    "to": "2026-12-30"
+    "from": "2025-12-31",
+    "to": "2026-12-31"
    },
    "noRepeatDays": 14,
    "relaxed": false,
@@ -434,34 +339,23 @@
    "surpriseKind": "A",
    "pairs": [
     {
-     "a": "NVDA",
-     "b": "MRVL",
-     "correlation": 0.508758337308,
+     "a": "JNJ",
+     "b": "PG",
+     "correlation": 0.44813942759,
      "answer": "partly",
      "groups": [
-      "ai_stocks",
-      "ai_stocks"
+      "health_care",
+      "consumer_staples"
      ],
      "surprise": null
     },
     {
-     "a": "ANET",
-     "b": "VTI",
-     "correlation": 0.605211724552,
+     "a": "VXUS",
+     "b": "GLD",
+     "correlation": 0.558902674855,
      "answer": "partly",
      "groups": [
-      "ai_stocks",
-      "core_us_funds"
-     ],
-     "surprise": null
-    },
-    {
-     "a": "ORCL",
-     "b": "BND",
-     "correlation": 0.060235736447,
-     "answer": "different",
-     "groups": [
-      "ai_stocks",
+      "international_funds",
       "bonds_and_gold"
      ],
      "surprise": null
@@ -469,7 +363,7 @@
     {
      "a": "AVGO",
      "b": "ADBE",
-     "correlation": -0.100892986318,
+     "correlation": -0.10115971938,
      "answer": "different",
      "groups": [
       "ai_stocks",
@@ -478,9 +372,20 @@
      "surprise": null
     },
     {
+     "a": "MU",
+     "b": "WMT",
+     "correlation": -0.198963464405,
+     "answer": "different",
+     "groups": [
+      "ai_stocks",
+      "consumer_staples"
+     ],
+     "surprise": null
+    },
+    {
      "a": "VWO",
      "b": "QQQ",
-     "correlation": 0.842724254872,
+     "correlation": 0.841742463876,
      "answer": "same",
      "groups": [
       "international_funds",
@@ -508,20 +413,20 @@
     "freeAfterNoRepeat": {
      "same": 8,
      "partly": 132,
-     "different": 475
+     "different": 474
     }
    }
   },
   {
    "date": "2027-01-05",
    "builtFrom": {
-    "liveThrough": "2026-12-30",
+    "liveThrough": "2026-12-31",
     "levelsVersion": 1
    },
    "window": {
     "days": 252,
-    "from": "2025-12-30",
-    "to": "2026-12-30"
+    "from": "2025-12-31",
+    "to": "2026-12-31"
    },
    "noRepeatDays": 14,
    "relaxed": false,
@@ -529,53 +434,53 @@
    "surpriseKind": "B",
    "pairs": [
     {
-     "a": "VOO",
-     "b": "VTI",
-     "correlation": 0.997338801491,
+     "a": "XOM",
+     "b": "COP",
+     "correlation": 0.846659454625,
      "answer": "same",
      "groups": [
-      "core_us_funds",
-      "core_us_funds"
+      "energy",
+      "energy"
      ],
      "surprise": null
     },
     {
-     "a": "PLTR",
-     "b": "QQQ",
-     "correlation": 0.475467087131,
+     "a": "VRT",
+     "b": "INTC",
+     "correlation": 0.530010428236,
      "answer": "partly",
      "groups": [
       "ai_stocks",
-      "core_us_funds"
+      "other_large_tech"
      ],
      "surprise": null
     },
     {
-     "a": "JPM",
-     "b": "VOO",
-     "correlation": 0.54087034261,
+     "a": "KO",
+     "b": "WMT",
+     "correlation": 0.439316442627,
      "answer": "partly",
      "groups": [
-      "banks",
-      "core_us_funds"
-     ],
-     "surprise": null
-    },
-    {
-     "a": "GS",
-     "b": "PG",
-     "correlation": -0.065489194494,
-     "answer": "different",
-     "groups": [
-      "banks",
+      "consumer_staples",
       "consumer_staples"
      ],
      "surprise": null
     },
     {
-     "a": "MU",
+     "a": "GOOGL",
+     "b": "PLTR",
+     "correlation": 0.233813333006,
+     "answer": "different",
+     "groups": [
+      "ai_stocks",
+      "ai_stocks"
+     ],
+     "surprise": "B"
+    },
+    {
+     "a": "MRVL",
      "b": "MSFT",
-     "correlation": 0.044624760658,
+     "correlation": 0.067515877038,
      "answer": "different",
      "groups": [
       "ai_stocks",
@@ -603,20 +508,20 @@
     "freeAfterNoRepeat": {
      "same": 8,
      "partly": 132,
-     "different": 475
+     "different": 474
     }
    }
   },
   {
    "date": "2027-01-06",
    "builtFrom": {
-    "liveThrough": "2026-12-30",
+    "liveThrough": "2026-12-31",
     "levelsVersion": 1
    },
    "window": {
     "days": 252,
-    "from": "2025-12-30",
-    "to": "2026-12-30"
+    "from": "2025-12-31",
+    "to": "2026-12-31"
    },
    "noRepeatDays": 14,
    "relaxed": false,
@@ -626,7 +531,7 @@
     {
      "a": "CRM",
      "b": "ADBE",
-     "correlation": 0.75134829527,
+     "correlation": 0.751295484797,
      "answer": "same",
      "groups": [
       "other_large_tech",
@@ -635,31 +540,31 @@
      "surprise": null
     },
     {
-     "a": "VWO",
-     "b": "VTI",
-     "correlation": 0.84692461805,
+     "a": "AMD",
+     "b": "QQQ",
+     "correlation": 0.789654158186,
      "answer": "same",
      "groups": [
-      "international_funds",
+      "ai_stocks",
       "core_us_funds"
      ],
      "surprise": "A"
     },
     {
-     "a": "MSFT",
-     "b": "QQQ",
-     "correlation": 0.369024979258,
+     "a": "MRVL",
+     "b": "VWO",
+     "correlation": 0.621627054256,
      "answer": "partly",
      "groups": [
       "ai_stocks",
-      "core_us_funds"
+      "international_funds"
      ],
      "surprise": null
     },
     {
      "a": "META",
-     "b": "VOO",
-     "correlation": 0.486526220797,
+     "b": "VTI",
+     "correlation": 0.477601838447,
      "answer": "partly",
      "groups": [
       "ai_stocks",
@@ -668,13 +573,13 @@
      "surprise": null
     },
     {
-     "a": "GLD",
-     "b": "TLT",
-     "correlation": 0.13340616788,
+     "a": "MU",
+     "b": "META",
+     "correlation": 0.152885084536,
      "answer": "different",
      "groups": [
-      "bonds_and_gold",
-      "bonds_and_gold"
+      "ai_stocks",
+      "ai_stocks"
      ],
      "surprise": "B"
     }
@@ -698,20 +603,20 @@
     "freeAfterNoRepeat": {
      "same": 8,
      "partly": 132,
-     "different": 475
+     "different": 474
     }
    }
   },
   {
    "date": "2027-01-07",
    "builtFrom": {
-    "liveThrough": "2026-12-30",
+    "liveThrough": "2026-12-31",
     "levelsVersion": 1
    },
    "window": {
     "days": 252,
-    "from": "2025-12-30",
-    "to": "2026-12-30"
+    "from": "2025-12-31",
+    "to": "2026-12-31"
    },
    "noRepeatDays": 14,
    "relaxed": false,
@@ -719,53 +624,53 @@
    "surpriseKind": "B",
    "pairs": [
     {
-     "a": "AMD",
-     "b": "QQQ",
-     "correlation": 0.789624881873,
+     "a": "VEA",
+     "b": "VWO",
+     "correlation": 0.877901633156,
      "answer": "same",
      "groups": [
-      "ai_stocks",
-      "core_us_funds"
-     ],
-     "surprise": "A"
-    },
-    {
-     "a": "AMZN",
-     "b": "VOO",
-     "correlation": 0.553846778127,
-     "answer": "partly",
-     "groups": [
-      "ai_stocks",
-      "core_us_funds"
-     ],
-     "surprise": null
-    },
-    {
-     "a": "BAC",
-     "b": "VWO",
-     "correlation": 0.394203598654,
-     "answer": "partly",
-     "groups": [
-      "banks",
+      "international_funds",
       "international_funds"
      ],
      "surprise": null
     },
     {
-     "a": "CSCO",
-     "b": "JNJ",
-     "correlation": -0.078474300224,
-     "answer": "different",
+     "a": "GOOGL",
+     "b": "AMZN",
+     "correlation": 0.622243441175,
+     "answer": "partly",
      "groups": [
-      "other_large_tech",
-      "health_care"
+      "ai_stocks",
+      "ai_stocks"
+     ],
+     "surprise": null
+    },
+    {
+     "a": "AVGO",
+     "b": "MU",
+     "correlation": 0.553702363188,
+     "answer": "partly",
+     "groups": [
+      "ai_stocks",
+      "ai_stocks"
      ],
      "surprise": null
     },
     {
      "a": "MRVL",
-     "b": "MSFT",
-     "correlation": 0.066929419886,
+     "b": "ADBE",
+     "correlation": -0.23446754089,
+     "answer": "different",
+     "groups": [
+      "ai_stocks",
+      "other_large_tech"
+     ],
+     "surprise": null
+    },
+    {
+     "a": "VRT",
+     "b": "META",
+     "correlation": 0.173758550649,
      "answer": "different",
      "groups": [
       "ai_stocks",
@@ -793,7 +698,102 @@
     "freeAfterNoRepeat": {
      "same": 7,
      "partly": 132,
-     "different": 476
+     "different": 475
+    }
+   }
+  },
+  {
+   "date": "2027-01-08",
+   "builtFrom": {
+    "liveThrough": "2026-12-31",
+    "levelsVersion": 1
+   },
+   "window": {
+    "days": 252,
+    "from": "2025-12-31",
+    "to": "2026-12-31"
+   },
+   "noRepeatDays": 14,
+   "relaxed": false,
+   "singleAnswer": "different",
+   "surpriseKind": "B",
+   "pairs": [
+    {
+     "a": "VXUS",
+     "b": "VWO",
+     "correlation": 0.929097186045,
+     "answer": "same",
+     "groups": [
+      "international_funds",
+      "international_funds"
+     ],
+     "surprise": null
+    },
+    {
+     "a": "VWO",
+     "b": "VTI",
+     "correlation": 0.845326920135,
+     "answer": "same",
+     "groups": [
+      "international_funds",
+      "core_us_funds"
+     ],
+     "surprise": "A"
+    },
+    {
+     "a": "GS",
+     "b": "GLD",
+     "correlation": 0.360069488658,
+     "answer": "partly",
+     "groups": [
+      "banks",
+      "bonds_and_gold"
+     ],
+     "surprise": null
+    },
+    {
+     "a": "ANET",
+     "b": "ORCL",
+     "correlation": 0.444059435565,
+     "answer": "partly",
+     "groups": [
+      "ai_stocks",
+      "ai_stocks"
+     ],
+     "surprise": null
+    },
+    {
+     "a": "NVDA",
+     "b": "MSFT",
+     "correlation": 0.237429200017,
+     "answer": "different",
+     "groups": [
+      "ai_stocks",
+      "ai_stocks"
+     ],
+     "surprise": "B"
+    }
+   ],
+   "counts": {
+    "candidates": 684,
+    "byAnswer": {
+     "same": 24,
+     "partly": 159,
+     "different": 501
+    },
+    "bySurpriseKind": {
+     "A": 10,
+     "B": 34
+    },
+    "dropped": {
+     "shortWindow": 0,
+     "guardBand": 96,
+     "missingTicker": 0
+    },
+    "freeAfterNoRepeat": {
+     "same": 7,
+     "partly": 132,
+     "different": 475
     }
    }
   }
